@@ -53,7 +53,7 @@ _upstreamver="$(<"$startdir/../upstream-version")"
 # DTS, and this one replaces defconfig+fragment with the verified config outright.  The packaging
 # fixes that went into the discarded r01.1-2 build (raw Image instead of Image.gz, the config in the
 # package) ride along; no package with that name was ever released.
-_r01rel=2
+_r01rel=4
 
 pkgver=${_upstreamver}.r01.${_r01rel}
 pkgrel=1
@@ -118,8 +118,44 @@ export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EP
 # config had CONFIG_BRCMFMAC, CONFIG_PPP, CONFIG_TUN, CONFIG_NF_TABLES,
 # CONFIG_IPV6_MULTIPLE_TABLES and CONFIG_USB_G_SERIAL unset and CONFIG_DRM_SUN6I_DSI =m where the
 # kernel that booted all week had =y.  Every differing symbol is named, not just the first.
+# Compiler and ISA capability probes ($(cc-option ...) results).  They are set by
+# probing the toolchain, not by choosing a board, and in a pristine tree they only
+# settle once `make prepare` has run - measured 2026-11-23: a bare olddefconfig left
+# 55 of them unset (CC_HAS_*, AS_HAS_*, TOOLCHAIN_HAS_*, HAVE_*, RISCV_ISA_V*,
+# *_ARCH), none of them a board feature.  The assert checks board features, so these
+# are skipped by name rather than by luck of build history.
+IS_PROBE_SYMBOL() {
+  case $1 in
+    CONFIG_CC_*|CONFIG_GCC_*|CONFIG_AS_*|CONFIG_LD_*|CONFIG_TOOLCHAIN_*) return 0 ;;
+    CONFIG_HAVE_*|CONFIG_ARCH_*) return 0 ;;
+    CONFIG_RISCV_ISA_*|CONFIG_RISCV_USER_CFI|CONFIG_RISCV_VECTOR_MISALIGNED) return 0 ;;
+    CONFIG_RISCV_PROBE_*) return 0 ;;
+    CONFIG_*_ARCH) return 0 ;;
+    CONFIG_STACKPROTECTOR_PER_TASK|CONFIG_DYNAMIC_SIGFRAME) return 0 ;;
+    CONFIG_INIT_STACK_ALL_ZERO|CONFIG_INIT_ON_*) return 0 ;;
+    CONFIG_ERRATA_*) return 0 ;;
+  esac
+  return 1
+}
+
+# The board features this kernel exists for.  The generic sweep above catches silent
+# drops; this list is the part that must be =y or the card boots into a machine that
+# looks alive and is not (measured 2026-11-23: BRCMFMAC, TUN, NF_TABLES and
+# USB_G_SERIAL were all absent from a package built from defconfig + fragment).
+BOARD_REQUIRED='
+CONFIG_DRM_SUN4I CONFIG_DRM_SUN6I_DSI CONFIG_BACKLIGHT_CLASS_DEVICE
+CONFIG_BRCMFMAC CONFIG_CFG80211 CONFIG_BT CONFIG_BT_HCIUART
+CONFIG_MMC_SUNXI CONFIG_EXT4_FS CONFIG_I2C_MV64XXX
+CONFIG_USB_G_SERIAL CONFIG_USB_CONFIGFS
+CONFIG_PPP CONFIG_PPP_ASYNC CONFIG_TUN
+CONFIG_NF_TABLES CONFIG_NF_CONNTRACK_MARK CONFIG_IPV6_MULTIPLE_TABLES
+CONFIG_USB_SERIAL_OPTION CONFIG_USB_NET_QMI_WWAN
+CONFIG_CHARGER_AXP20X CONFIG_REGULATOR_AXP20X CONFIG_CPU_FREQ CONFIG_SUN20I_D1_CCU
+CONFIG_EXTRA_FIRMWARE
+' 
+
 assert_base_config() {
-  local base=$1 built=$2 line sym got bad=0 checked=0
+  local base=$1 built=$2 line sym got bad=0 checked=0 skipped=0
   local -A have=()
   while IFS= read -r line; do
     [[ $line == CONFIG_*=* ]] || continue
@@ -128,6 +164,10 @@ assert_base_config() {
   while IFS= read -r line; do
     [[ $line == CONFIG_*=y ]] || continue
     sym=${line%=y}
+    if IS_PROBE_SYMBOL "$sym"; then
+      skipped=$((skipped + 1))
+      continue
+    fi
     got=${have[$sym]-unset}
     checked=$((checked + 1))
     if [[ $got != y ]]; then
@@ -135,11 +175,36 @@ assert_base_config() {
       bad=$((bad + 1))
     fi
   done < "$base"
+  local want
+  for want in $BOARD_REQUIRED; do
+    if [[ $want == CONFIG_EXTRA_FIRMWARE ]]; then
+      # A string, not a tristate: presence is what matters, and the directory must
+      # be the in-tree copy - the Kconfig default /lib/firmware is the host's, which
+      # is how the first r01.3 build failed with "empty firmware".
+      grep -qE '^CONFIG_EXTRA_FIRMWARE="[^"]*brcmfmac43456' .config || {
+        error "CONFIG_EXTRA_FIRMWARE does not embed the wifi firmware"
+        bad=$((bad + 1))
+      }
+      grep -qx 'CONFIG_EXTRA_FIRMWARE_DIR="firmware"' .config || {
+        error "CONFIG_EXTRA_FIRMWARE_DIR is not the in-tree firmware dir"
+        bad=$((bad + 1))
+      }
+      grep -qE '^CONFIG_EXTRA_FIRMWARE="[^"]*regulatory\.db' .config || {
+        error "CONFIG_EXTRA_FIRMWARE does not embed regulatory.db - built-in cfg80211 asks for it before rootfs"
+        bad=$((bad + 1))
+      }
+      continue
+    fi
+    if [[ ${have[$want]-unset} != y ]]; then
+      error "board feature $want is '${have[$want]-unset}' in .config, must be =y"
+      bad=$((bad + 1))
+    fi
+  done
   if (( bad )); then
-    error "$bad of $checked symbols the base config enables did not survive olddefconfig"
+    error "$bad symbol(s) wrong: board features and $checked base symbols checked"
     return 1
   fi
-  msg2 "$checked symbols the base config enables are still =y"
+  msg2 "$checked symbols the base config enables are still =y ($skipped toolchain probes skipped)"
 }
 
 prepare() {
@@ -170,8 +235,33 @@ prepare() {
   # what to add; it cannot say what was silently left out.
   cp "$_baseconfig" .config
   make ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
+  # Probe the toolchain, then resolve again: $(cc-option ...) results only exist after
+  # `make prepare`, and without this pass olddefconfig reports them as unset.
+  make -s ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" prepare scripts >/dev/null 2>&1 || true
+  make ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
   assert_base_config "$_baseconfig" .config || return 1
 
+  # brcmfmac is built in, so it probes before p4 is mounted: the firmware has to be
+  # in the kernel image, not only on the rootfs.  Measured 2026-11-23 on the first
+  # r01.2 card - the boot reached userspace with no wlan0 and dmesg showed the
+  # firmware load failing, because the lab kernel carried these files in its
+  # initramfs and the package kernel carried nothing.
+  echo "Embedding firmware..."
+  ( cd "$startdir/firmware" && sha256sum -c SHA256SUMS ) || {
+    error "vendored firmware does not match SHA256SUMS"
+    return 1
+  }
+  install -d firmware/brcm
+  cp "$startdir"/firmware/brcm/* firmware/brcm/
+  # cfg80211 is built in as well and asks for regulatory.db at 1.9 s, before p4 is mounted
+  # (measured 2026-11-23: "cfg80211: failed to load regulatory.db" with the file present in
+  # the rootfs).  EXTRA_FIRMWARE_DIR is "firmware", so these sit at its top level.
+  cp "$startdir"/firmware/regulatory.db "$startdir"/firmware/regulatory.db.p7s firmware/
+  grep -q '^CONFIG_EXTRA_FIRMWARE=".*brcmfmac43456' .config || {
+    error "CONFIG_EXTRA_FIRMWARE does not list the wifi firmware - brcmfmac probes before rootfs"
+    return 1
+  }
+  msg2 "embedded: $(cd firmware && ls brcm/* regulatory.db* 2>/dev/null | tr '\n' ' ')"
   make -s ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" kernelrelease > version
   echo "Prepared $pkgbase version $(<version)"
 }
