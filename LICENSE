@@ -1,0 +1,22 @@
+# Not a licence — an inheritance record (D5)
+
+`16-publish-wbs.md` D5: *no invented licence*. Each repo documents its inheritance and ships the
+upstream licence texts. So this file names what the repo's contents inherit and where the upstream
+texts live. It deliberately grants nothing on its own authority.
+
+## Inheritance
+
+| what | inherits from | licence | where the upstream text lives |
+|---|---|---|---|
+| `packaging/PKGBUILD`, `uconsole-r01.install` | Arch's `linux` packaging, `https://gitlab.archlinux.org/archlinux/packaging/packages/linux` (§2.2, recorded there as HTTP 200 on 2026-11-23) | inherited from that packaging; not re-declared here | that repository's own licence files — not vendored here yet; PB1 vendors the text |
+| kernel source compiled by it | the pristine kernel release in `upstream-version` | GPL-2.0 | the pristine tarball's `COPYING` and `LICENSES/` (the same tarball the CI fetches, §5.2) |
+| `dts/*.dts*` | derived from upstream `sun20i-d1s`/board files | `SPDX: (GPL-2.0+ OR MIT)` — the dual notice the lab file carries (`audit-licence.md` row 19) | kernel tarball `COPYING` + `LICENSES/` |
+| our own files not listed above | us | **undecided** — `audit-licence.md` row 1 records the decision as not yet taken, so nothing is asserted here | nothing to vendor until PB1 decides |
+
+## Standing rules for whoever adds files
+
+1. Never add a `LICENSE` text of our own invention (D5). If a component brings a licence, bring its
+   text and record it in this table.
+2. Do not copy the vendor kernel, its DTBs or its bootloader into this repo — D3/D4 and §2.2 forbid
+   it, so there is no vendor licence question here to answer.
+3. Firmware blobs are `rootfs-arch`'s business, not this repo's (§2.7).

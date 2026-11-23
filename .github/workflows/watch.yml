@@ -1,0 +1,27 @@
+name: watch-upstream
+
+# docs/design-repos.md §5.3: one job, `watch`. It opens an *issue*, never a PR, and one open issue
+# per upstream version, ever. R0 created this file with the job disabled (§7).
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    # TODO(R2): read Arch `linux` pkgver (strip \.arch[0-9]+$), compare with upstream-version and
+    # kernel.org latest_stable.version, then fire one issue labelled upstream-release/needs-rebase
+    # with the rebase checklist (§5.3). Also the D4 tripwire: fire a separate issue if Arch's
+    # linux-firmware-broadcom file list ever gains brcmfmac43456-sdio.bin or BCM4345C5.hcd.
+    # `workflow_dispatch` exists so R2 can test it against a fake bump.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - run: echo 'not implemented (R2)'

@@ -1,0 +1,75 @@
+name: ci
+
+# docs/design-repos.md §5.2 (jobs), §5.7 (permissions). R0 created this file (§7): only `lint` has
+# a body. `pin`, `build` and `release` are present but disabled with `if: ${{ false }}` — a job with
+# no body must not report green, because a green run means the job's stated assertion and nothing
+# more (§5.1 rule 2, §5.6).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Forbidden tracked paths (§2.6) and no patch text here (§2.2)
+        run: |
+          set -eu
+          # §2.6, identical in all five repos. Path-based, so it catches the artefact whether or
+          # not anyone looks at its contents.
+          pattern='(^|/)(pkg|ref|harvest)/|vmlinuz-stock|uc_board\.dtb|backup\.bin|grub\.cfg|extlinux\.conf|Image-5\.4|linux-5\.4|\.ko$|(^|/)lib/modules/|ML-TRIED|ML-OK'
+          hits=$(git ls-files | grep -E "$pattern" || true)
+          if [ -n "$hits" ]; then
+            echo "::error::forbidden tracked paths (design-repos.md §2.6):"
+            echo "$hits"
+            exit 1
+          fi
+          # §2.2: the series arrives as the `patches/` submodule and nowhere else.
+          patchtext=$(git ls-files '*.patch' '*.diff' || true)
+          if [ -n "$patchtext" ]; then
+            echo "::error::patch text tracked in the kernel repo (design-repos.md §2.2):"
+            echo "$patchtext"
+            exit 1
+          fi
+          echo "ok: no forbidden path, no patch text"
+
+  pin:
+    # TODO(R2): `git submodule status`; require the submodule at an exact series-vN tag; compare the
+    # submodule commit with the sha256 the AUR tarball will fetch (§3.2 E1, §5.2). Needs the
+    # submodule, which needs R1's series and a remote.
+    if: ${{ false }}
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'not implemented (R2)'
+
+  build:
+    # TODO(R2): `makepkg` in a digest-pinned archlinux:base-devel container, cross-compiling with
+    # ci/toolchain.pin; then `readelf -h vmlinux` shows RISC-V, and `pacman -Qlp` on the package
+    # shows Image + the DTB and no /lib/modules (§5.2, D13).
+    if: ${{ false }}
+    needs: pin
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'not implemented (R2)'
+
+  release:
+    # TODO(R2): on a v*-r01.* tag attach the .pkg.tar.zst, .sha256, PKGBUILD.aur, .SRCINFO.aur and a
+    # 10-line RELEASE note; refuse when `pin` fails (§3.5, §5.2). CI never pushes to AUR.
+    if: ${{ false }}
+    needs: [pin, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: echo 'not implemented (R2)'
