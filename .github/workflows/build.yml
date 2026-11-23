@@ -1,0 +1,78 @@
+name: build
+
+# The one job that builds the package (design-repos.md §5.2 `build`, §5.1 rule 2).
+#
+# UNPROVEN.  No runner has executed this file.  These repos have no CI runner yet (R2's exit
+# criterion "CI green" is met by nothing), and the container below is a moving tag, not a digest
+# (§5.5 `ci/toolchain.pin` does not exist).  Read it as the specification of what a build must
+# assert, never as evidence that the package builds.  The evidence that exists is the transcript in
+# README.md "What is proven", produced by hand on the build host.
+#
+# Cross: x86_64 runner, CARCH=riscv64 via ci/makepkg-riscv64.conf and the distro's
+# riscv64-linux-gnu-gcc.  The project's prebuilt toolchain (GCC 8.1) is the config's default and
+# cannot compile 7.3.5; that is why CROSS_COMPILE is overridden here and in the README.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # `patches/` is the series submodule (§4.2).  Without it prepare() has nothing to apply.
+          submodules: recursive
+
+      - name: Install build and cross dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            git bc binutils cpio gettext libelf libgcc openssl pahole perl python \
+            tar xxhash xz zlib zstd riscv64-linux-gnu-gcc sudo
+
+      - name: makepkg (cross, from x86_64)
+        run: |
+          set -eu
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          su builder -s /bin/bash -c \
+            "cd '$PWD/packaging' && CROSS_COMPILE=/usr/bin/riscv64-linux-gnu- \
+             makepkg --config ../ci/makepkg-riscv64.conf --nodeps --noconfirm"
+
+      - name: Record what the package contains
+        # A green run means exactly this and nothing more: the archive holds vmlinuz and the two
+        # uconsole DTBs, and the file type and module count are printed.  It does not mean the
+        # kernel boots, the panel lights or anything was installed.  (D13's "no modules" is not
+        # met — CONFIG_DRM=m in the gate fragment — so the module count is expected to be non-zero.)
+        run: |
+          set -eu
+          pkg=$(ls packaging/*.pkg.tar.zst)
+          echo "package: $pkg"
+          sha256sum "$pkg"
+          bsdtar -tf "$pkg" > /tmp/files.txt
+          ls /tmp/files.txt
+          grep -E '^usr/lib/modules/[^/]+/vmlinuz$' /tmp/files.txt
+          grep -E 'sun20i-d1-clockworkpi-uconsole(-bt)?\.dtb$' /tmp/files.txt
+          mkdir -p /tmp/unpacked
+          bsdtar -xf "$pkg" -C /tmp/unpacked usr/lib/modules
+          file /tmp/unpacked/usr/lib/modules/*/vmlinuz
+          echo "modules: $(grep -cE '\.ko$' /tmp/files.txt)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-uconsole-r01
+          path: |
+            packaging/*.pkg.tar.zst
+            packaging/.SRCINFO
+
+# Not done here, because no runner has done it yet and each needs a fact nobody has:
+#   D4 tripwire (§5.3): open a separate issue if Arch's linux-firmware-broadcom ever ships
+#     brcmfmac43455-sdio.bin.txt/bcm4345c0.hcd — checked in watch.yml, not in this file.
+#   -headers split: the R-01 has no use for the 100 MB module build tree; the split is Arch's,
+#     kept out until someone needs to compile an out-of-tree module.
+#   sign/publish: needs a keyring and a destination (§5.2 `release`), neither exists.

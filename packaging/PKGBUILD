@@ -1,0 +1,172 @@
+# Maintainer: uConsole R-01 packaging (see README; no remote yet)
+#
+# Derived from Arch Linux's `linux` 7.3.5.arch1 packaging
+#   https://gitlab.archlinux.org/archlinux/packaging/packages/linux
+# and from the RISC-V delta Arch Linux RISC-V applies on top of it.  There is no separate riscv64
+# `linux` PKGBUILD to start from: in felixonmars/archriscv-packages `linux/` holds only
+# `riscv64.patch` and `riscv64.config-patch`, which patch Arch's PKGBUILD (it leaves `arch=(x86_64)`
+# alone; their build passes CARCH=riscv64 via --ignorearch or a sed, outside the patch).  The three
+# riscv-relevant hunks of riscv64.patch are carried here: `DTC_FLAGS="-@" all`, `dtbs_install` into
+# /usr/lib/modules/<version>/dtb, and `riscv64) karch=riscv` in the headers split.  The headers,
+# docs and htmldocs parts are dropped (this package ships no -headers/-docs split, see below).
+#
+# What this package does
+#   * upstream 7.3.5 tarball, pristine.  Arch's own `linux-v7.3.5-arch1.patch.zst` is NOT applied:
+#     our series is verified against the pristine release (uconsole-r01-patches
+#     compat/upstream-versions.txt), and pkgver follows D6, not Arch's `.arch1`.
+#   * the 19-patch series from the `patches/` submodule, in the order `series/series` gives, applied
+#     in prepare() to the extracted tarball.
+#   * config = arch/riscv/configs/defconfig + patches/ci/boot-config.fragment, then the fragment's
+#     symbols are asserted, because olddefconfig drops a symbol whose dependency is unmet and a
+#     silently dropped driver is a build that proves nothing.
+#   * package = vmlinuz + the DTB tree + whatever modules the config builds, laid out the way the
+#     riscv64 linux package lays them out.
+#
+# Deviations from Arch's linux PKGBUILD, each deliberate:
+#   * no `.sign` source and no validpgpkeys: the tarball digest is pinned below, measured by the
+#     patches repo (compat/upstream-versions.txt) rather than taken from a download page.  Signature
+#     checking needs a keyring the build hosts do not have; restoring it is a TODO, not a claim.
+#   * one package, not the linux/linux-headers/linux-docs split: the headers tree is only needed to
+#     build out-of-tree modules and is dead weight on the board.  This is about the split, not about
+#     D13's "no modules": the fragment keeps CONFIG_DRM_SUN4I=m, so modules *are* built, and D13 is
+#     not met yet (README "What is not proven").
+#   * makedepends drop rust*, rust-bindgen, rust-src and the htmldocs group: riscv defconfig has no
+#     CONFIG_RUST and there is no -docs package to build.
+#   * `provides=()` from arch's package (KSMBD-MODULE, NTSYNC-MODULE, WIREGUARD-MODULE, ...) is not
+#     copied: each of those is a claim about which symbol is a module in *our* config, and that can
+#     only be asserted after a build of it.  Add them when the first build's .config says so.
+#
+# See README "What is proven" for exactly how far this has been run.
+
+pkgbase=linux-uconsole-r01
+pkgname=linux-uconsole-r01
+
+# D6: one inherited upstream number, one `r01.<n>` counter that moves on any change to the series,
+# the config fragment or the DTS.  A packaging-only change is pkgrel+1.
+_upstreamver="$(<"$startdir/../upstream-version")"
+_r01rel=1
+
+pkgver=${_upstreamver}.r01.${_r01rel}
+pkgrel=1
+pkgdesc='Linux for the ClockworkPi uConsole R-01 (Allwinner D1)'
+arch=(riscv64)
+url='https://www.kernel.org'
+license=(GPL-2.0-only)
+depends=(
+  coreutils
+  initramfs
+  kmod
+)
+optdepends=('linux-firmware: firmware images needed for some devices'
+            'wireless-regdb: to set the correct wireless channels of your country')
+makedepends=(
+  bc
+  binutils
+  cpio
+  gettext
+  glibc
+  libelf
+  libgcc
+  openssl
+  pahole
+  perl
+  python
+  tar
+  xxhash
+  xz
+  zlib
+  zstd
+)
+options=(!debug !strip)
+
+_srcname="linux-${_upstreamver}"
+# The series and the fragment are owned by the patches repo, mounted here as the `patches/`
+# submodule (design-repos.md §4.2, edge E1).  Nothing reads them at parse time, so .SRCINFO can be
+# generated without the submodule checked out.
+_seriesdir="$startdir/../patches/series"
+_fragment="$startdir/../patches/ci/boot-config.fragment"
+
+source=("https://cdn.kernel.org/pub/linux/kernel/v${_upstreamver%%.*}.x/${_srcname}.tar.xz")
+# Measured, not copied from a download page: the digest the patches repo checks its series against.
+sha256sums=('8f293f83d54f0b7b9be56863ebc5e4ea79d73e530b4ae55c572be97ef39f0990')
+
+export KBUILD_BUILD_HOST=archlinux
+export KBUILD_BUILD_USER=$pkgbase
+export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+
+prepare() {
+  cd "$_srcname"
+
+  echo "Setting version..."
+  # The kernel's own version string is the git tag's: v7.3.5-r01.1 (D6).
+  echo "-r01.${_r01rel}" > localversion-r01
+
+  if [[ ! -f $_seriesdir/series ]]; then
+    error "no series at $_seriesdir/series - is the patches/ submodule checked out?"
+    return 1
+  fi
+  local p applied=0
+  while read -r p; do
+    [[ -z $p || $p == \#* ]] && continue
+    msg2 "Applying $p"
+    patch -Np1 --no-backup-if-mismatch < "$_seriesdir/$p"
+    applied=$((applied + 1))
+  done < "$_seriesdir/series"
+  msg2 "$applied patches applied"
+
+  echo "Setting config..."
+  # arch/riscv/configs/defconfig is the base the series was verified against; the fragment is the
+  # minimum that keeps each patched driver compiled (patches repo, ci/boot-config.fragment).
+  scripts/kconfig/merge_config.sh -m arch/riscv/configs/defconfig "$_fragment"
+  make ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
+
+  local line sym want got bad=0
+  while read -r line; do
+    [[ $line == CONFIG_*=* ]] || continue
+    sym=${line%%=*}
+    want=${line#*=}
+    got=$(scripts/config -s "${sym#CONFIG_}")
+    if [[ $got != "$want" ]]; then
+      error "$sym is '$got' in .config, the fragment asks for '$want'"
+      bad=1
+    fi
+  done < "$_fragment"
+  (( bad == 0 )) || return 1
+
+  make -s ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" kernelrelease > version
+  echo "Prepared $pkgbase version $(<version)"
+}
+
+build() {
+  cd "$_srcname"
+  # DTC_FLAGS="-@" emits the symbols a DT overlay needs; it is what the riscv64 package builds with.
+  make ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" DTC_FLAGS="-@" all
+}
+
+package() {
+  cd "$_srcname"
+  local modulesdir="$pkgdir/usr/lib/modules/$(<version)"
+
+  echo "Installing boot image..."
+  # systemd looks for the kernel here to allow hibernation; the file is named vmlinuz whatever
+  # image_name resolves to (Image, or Image.gz if CONFIG_KERNEL_GZIP is set).
+  install -Dm644 "$(make -s ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" image_name)" \
+    "$modulesdir/vmlinuz"
+
+  # Used by mkinitcpio to name the kernel
+  echo "$pkgbase" | install -Dm644 /dev/stdin "$modulesdir/pkgbase"
+
+  echo "Installing modules..."
+  ZSTD_CLEVEL=19 make ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" \
+    INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 \
+    DEPMOD=/doesnt/exist modules_install  # Suppress depmod
+
+  echo "Installing dtbs..."
+  make ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" \
+    INSTALL_DTBS_PATH="$modulesdir/dtb" dtbs_install
+
+  # remove build link
+  rm -f "$modulesdir/build" "$modulesdir/source"
+}
+
+# vim:set ts=8 sts=2 sw=2 et:

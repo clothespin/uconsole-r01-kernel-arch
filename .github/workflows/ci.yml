@@ -1,9 +1,12 @@
 name: ci
 
-# docs/design-repos.md §5.2 (jobs), §5.7 (permissions). R0 created this file (§7): only `lint` has
-# a body. `pin`, `build` and `release` are present but disabled with `if: ${{ false }}` — a job with
-# no body must not report green, because a green run means the job's stated assertion and nothing
-# more (§5.1 rule 2, §5.6).
+# docs/design-repos.md §5.2 (jobs), §5.7 (permissions). R0 created this file (§7) and only `lint`
+# had a body. R2a gave `build` a body — via the reusable .github/workflows/build.yml, so the build
+# exists once; `lint` alone established that CI cannot catch unwatched breakage. `pin` and `release`
+# stay disabled with `if: ${{ false }}` — a job with no body must not report green, because a green
+# run means the job's stated assertion and nothing more (§5.1 rule 2, §5.6).
+#
+# Also §5.6: no workflow in this repo has ever run. There is no runner.
 
 on:
   pull_request:
@@ -45,8 +48,9 @@ jobs:
 
   pin:
     # TODO(R2): `git submodule status`; require the submodule at an exact series-vN tag; compare the
-    # submodule commit with the sha256 the AUR tarball will fetch (§3.2 E1, §5.2). Needs the
-    # submodule, which needs R1's series and a remote.
+    # submodule commit with the sha256 the AUR tarball will fetch (§3.2 E1, §5.2). Needs both the
+    # submodule (patches/ is still the R0 placeholder — the series repo R1 delivered has no remote
+    # and no series-vN tag) and a runner.
     if: ${{ false }}
     needs: lint
     runs-on: ubuntu-latest
@@ -54,14 +58,11 @@ jobs:
       - run: echo 'not implemented (R2)'
 
   build:
-    # TODO(R2): `makepkg` in a digest-pinned archlinux:base-devel container, cross-compiling with
-    # ci/toolchain.pin; then `readelf -h vmlinux` shows RISC-V, and `pacman -Qlp` on the package
-    # shows Image + the DTB and no /lib/modules (§5.2, D13).
-    if: ${{ false }}
-    needs: pin
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo 'not implemented (R2)'
+    # Body: .github/workflows/build.yml — makepkg in an archlinux:base-devel container, cross with
+    # riscv64-linux-gnu-gcc, then assert vmlinuz + the two uconsole DTBs are in the archive and
+    # record the file type and module count (§5.2). UNPROVEN: never executed (README "CI: written,
+    # never run"). It does not `need: pin`, because a skipped job blocks its dependants.
+    uses: ./.github/workflows/build.yml
 
   release:
     # TODO(R2): on a v*-r01.* tag attach the .pkg.tar.zst, .sha256, PKGBUILD.aur, .SRCINFO.aur and a

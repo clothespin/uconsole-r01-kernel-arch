@@ -2,70 +2,237 @@
 
 Arch packaging for the uConsole R-01 kernel: how Arch turns the distro-independent patch series into
 the `linux-uconsole-r01` package. Created in WBS **R0** (`16-publish-wbs.md`) from the repo topology
-design **`design-repos.md` §4.2** — that design is the source of every rule below, and it is the
+design **`design-repos.md` §2.2/§4.2** — that design is the source of every rule below, and it is the
 authority if this README and it disagree.
 
-**R0 state: skeleton.** No packaging, config, DTS or CI body exists yet. Directories whose real
-contents are content (not structure) hold `.gitkeep` only; the file names they must receive are in
-the layout table. `patches/` is a placeholder because it becomes the repo's single git submodule.
+**State: R2a.** The PKGBUILD exists, the cross `makepkg` configuration exists, `prepare()` is proven
+against the pristine 7.3.5 tarball, and the kernel **build is not finished**: no package has been
+built, no workflow has ever run. The transcript of what did run is in "What is proven" below, and
+nothing outside it is claimed.
+
+## What is proven (run on 2026-11-22, on the build host, from `packaging/`)
+
+All four commands used `--config ../ci/makepkg-riscv64.conf` (CARCH=riscv64, CHOST=riscv64-unknown-linux-gnu,
+CROSS_COMPILE=the project's prebuilt tree). The series was read from a plain copy of
+`uconsole-r01-patches` at commit `bddf0218efba88c2c7a8bc140a01674bcf44ac1a` placed at `patches/`,
+because the submodule R1 creates does not exist yet (see "What is not proven").
+
+1. `makepkg --verifysource` — the tarball is the release the series was cut against:
+
+```
+==> Making package: linux-uconsole-r01 7.3.5.r01.1-1 (Sun Nov 22 22:57:18 2026)
+==> Retrieving sources...
+  -> Found linux-7.3.5.tar.xz
+==> Validating source files with sha256sums...
+    linux-7.3.5.tar.xz ... Passed
+```
+
+   The tarball was already in `SRCDEST` (mtime 2026-11-19), so this run verified the digest instead
+   of downloading it; `8f293f8…f0990` is the digest the patches repo pins in
+   `compat/upstream-versions.txt`.
+
+2. `makepkg -C -o` (clean `$srcdir`, extract, `prepare()` only — 18 s) — the 19-patch series
+   applies to the pristine release in order, the config merges and every fragment symbol survives
+   `olddefconfig`, and the kernel's version string is the D6 one:
+
+```
+==> Removing existing $srcdir/ directory...
+==> Extracting sources...
+  -> Extracting linux-7.3.5.tar.xz with bsdtar
+==> Starting prepare()...
+Setting version...
+  -> Applying 0001-riscv-emulate-fence-tso-when-ztso-is-not-advertised.patch
+  [... 0002–0018 elided ...]
+  -> Applying 0019-riscv-dts-allwinner-uconsole-add-a-bluetooth-enabled-variant.patch
+  -> 19 patches applied
+Setting config...
+Using arch/riscv/configs/defconfig as base
+Merging .../patches/ci/boot-config.fragment
+Value of CONFIG_PHY_SUN4I_USB is redefined by fragment ...:
+Previous value: CONFIG_PHY_SUN4I_USB=m
+New value: CONFIG_PHY_SUN4I_USB=y
+#
+# configuration written to .config
+#
+Prepared linux-uconsole-r01 version 7.3.5-r01.1
+==> Sources are ready.
+```
+
+   The run touched 27 distinct paths, which is the delta the patches repo measures, left no
+   `.rej`/`.orig` behind, and the two DTS files the board needs are in the tree
+   (`arch/riscv/boot/dts/allwinner/sun20i-d1-clockworkpi-uconsole{,-bt}.dts`); 7291-line `.config`,
+   `CONFIG_PHY_SUN4I_USB=y` and `CONFIG_MMC_SUNXI=y` as the fragment asks. The `-o` run also
+   showed that `-c` (lowercase, clean *after* a build) does not make a `-o` run repeatable — see
+   "How far it got" below.
+
+3. `makepkg -e --noprepare` (reuse the prepared tree, 326-line log) — the build starts and, with
+   the **config's default toolchain**, dies in the compiler after 111 `CC` lines:
+
+```
+arch/riscv/kvm/vcpu.c:649:2: error: implicit declaration of function 'get_cpu_vector_context'; did you mean 'get_cpu_device'? [-Werror=implicit-function-declaration]
+arch/riscv/kvm/vcpu.c:653:2: error: implicit declaration of function 'put_cpu_vector_context'; did you mean 'put_io_context'? [-Werror=implicit-function-declaration]
+arch/riscv/kvm/vcpu.c:825:3: error: implicit declaration of function '__kvm_riscv_vector_restore'; did you mean '__kvm_riscv_fp_d_restore'? [-Werror=implicit-function-declaration]
+cc1: some warnings being treated as errors
+make[4]: *** [scripts/Makefile.build:290: arch/riscv/kvm/vcpu.o] Error 1
+==> ERROR: A failure occurred in build().
+    Aborting...
+```
+
+4. One-object discriminator for that failure — the same object compiles with the host's cross
+   compiler, so the tree and the series are not the problem, the GCC 8.1 prebuilt toolchain is
+   (`docs/09-mainline-bringup.md:19` records the same conclusion):
+
+```
+$ make ARCH=riscv CROSS_COMPILE=/usr/bin/riscv64-linux-gnu- arch/riscv/kvm/vcpu.o
+  CC [M]  arch/riscv/kvm/vcpu.o
+$ file arch/riscv/kvm/vcpu.o
+arch/riscv/kvm/vcpu.o: ELF 64-bit LSB relocatable, UCB RISC-V, RVC, soft-float ABI, version 1 (SYSV), not stripped
+```
+
+`.SRCINFO` was generated with `makepkg --printsrcinfo` from the same PKGBUILD and is committed.
+
+## How far it got, and how to continue
+
+The build stopped inside `arch/riscv/kvm`; no `Image`, no module, no `pkg.tar.zst` was produced.
+To continue from a clean tree with the toolchain that passes step 4:
+
+```
+cd packaging
+CROSS_COMPILE=/usr/bin/riscv64-linux-gnu- makepkg -C --config ../ci/makepkg-riscv64.conf
+```
+
+`-C` is not decoration. `prepare()` is not idempotent against a reused `$srcdir`, and that was
+measured: a second `makepkg -c -o` on the tree the first one left aborted in `prepare()`.
+
+```
+Setting version...
+The next patch would create the file Documentation/devicetree/bindings/sound/allwinner,sun20i-d1-codec-analog.yaml,
+which already exists!  Skipping patch.
+1 out of 1 hunk ignored
+==> ERROR: A failure occurred in prepare().
+    Aborting...
+```
+
+`-c` (lowercase) cleans *after* a successful build, which `-o` never reaches, so it cannot help a
+`-o` run; `-C` (`--cleanbuild`) removes the tree first. The 155 MiB tarball has to be in `SRCDEST`
+(`$HOME/.cache/uconsole-r01/kernel-src` by default) or `--verifysource` will download it.
+
+## What is not proven
+
+- **No package was built.** No `linux-uconsole-r01-7.3.5.r01.1-1-riscv64.pkg.tar.zst` exists, so the
+  `package()` layout below (vmlinuz, DTB tree, modules) is written but never executed. Nothing about
+  installing, booting or the panel is proven here; that is the image repo (R4) and the hardware.
+- **No CI runner has ever executed these workflows.** `ci.yml` and `watch.yml` were skeletons in R0;
+  R2a fills in `build.yml` and the watcher, and none of it has run once. A green run would mean what
+  the job says and nothing more (`design-repos.md` §5.6) — but there has been no green run.
+- **The `patches/` submodule does not exist.** R1 delivered the series as a local repo with no remote
+  and no `series-vN` tag, so `packaging/PKGBUILD` reads the series from `patches/series` and
+  `patches/ci/boot-config.fragment` and the directory is still the R0 placeholder plus a
+  hand-placed copy for the run above. Pinning to a tag (edge E1) and `pin` in CI are R1/R2 work.
+- **`ci/toolchain.pin` (§5.5) does not exist**, so the cross toolchain is whatever
+  `ci/makepkg-riscv64.conf` names: the project's prebuilt tree by default, which cannot build 7.3.5,
+  overridable by `CROSS_COMPILE` or by the host's `riscv64-linux-gnu-gcc` 16.2.1.
+- **D13's "no modules" is not met by this config.** The gate fragment keeps `CONFIG_DRM=m`, so
+  `drm` and `drm_sun4i` are modules and `/usr/lib/modules/<version>/kernel` will exist. Whether the
+  shipped config should set `CONFIG_DRM=y` (making `DRM_SUN4I=y` possible, and the module tree empty)
+  is a decision nobody has taken; it is not taken here.
+- **`packaging/uconsole-r01.install` is not created.** Arch's `linux` has no install scriptlet and
+  mkinitcpio ships its own hooks; adding one would be inventing policy. §4.2 lists it, so the
+  deviation is recorded rather than silently dropped.
+- **`config/arch-config` is not created.** The shipped base here is `arch/riscv/configs/defconfig`
+  plus the patches repo's fragment, because that is the pair the series was verified against.
+  §4.2's "Arch config heritage" is a different (and heavier) starting point; it is not adopted.
+- **`provides=()` from Arch's package** (`KSMBD-MODULE`, `NTSYNC-MODULE`, `WIREGUARD-MODULE`, …) is
+  not copied: each is a claim about which symbol is a module in *our* config and can only be
+  asserted once a `.config` from a finished build exists.
+
+## The PKGBUILD
+
+Derived from Arch's `linux` 7.3.5.arch1 packaging
+(`https://gitlab.archlinux.org/archlinux/packaging/packages/linux`) plus the RISC-V overlay Arch
+Linux RISC-V applies to it. **There is no separate riscv64 `linux` PKGBUILD to start from**: in
+`felixonmars/archriscv-packages` the `linux/` directory holds only `riscv64.patch` and
+`riscv64.config-patch`, which patch Arch's PKGBUILD — and they leave `arch=(x86_64)` alone, so their
+riscv64 build passes CARCH by other means. The riscv-specific hunks carried here are
+`DTC_FLAGS="-@" all` (DT overlays need the symbols), `dtbs_install` into
+`/usr/lib/modules/<version>/dtb`, and `riscv64) karch=riscv` for the headers path (kept even though
+this package ships no `-headers` split).
+
+| step | what it does |
+|---|---|
+| `source` | the pristine 7.3.5 tarball, sha256 measured by the patches repo (`compat/upstream-versions.txt`). Arch's `linux-v7.3.5-arch1.patch.zst` is **not** applied — the series is verified against the pristine release, and `pkgver` follows D6 rather than Arch's `.arch1`. No `.sign`/`validpgpkeys`: signature checking needs a keyring the build host does not have, and that is a recorded gap, not a claim. |
+| `prepare()` | walks `patches/series/series` in order and `patch -Np1` each; merges `arch/riscv/configs/defconfig` with `patches/ci/boot-config.fragment` (`scripts/kconfig/merge_config.sh -m`), runs `olddefconfig`, then asserts every fragment symbol still holds its value — `olddefconfig` drops a symbol whose dependency is unmet, and a silently dropped driver is a build that proves nothing; finally writes `localversion-r01` so `make kernelrelease` is `7.3.5-r01.1`. |
+| `build()` | `make ARCH=riscv CROSS_COMPILE=... DTC_FLAGS="-@" all`. |
+| `package()` | one package, no split: `vmlinuz` and `pkgbase` in `/usr/lib/modules/<version>/`, `modules_install` with `DEPMOD=/doesnt/exist` (as Arch does), `dtbs_install` into the same module directory, build/source links removed. |
+
+`ci/makepkg-riscv64.conf` is the cross configuration. `makepkg --config` replaces
+`/etc/makepkg.conf` outright, so that file is complete rather than a fragment; it keeps the build
+tree and the tarball out of the repo (`$HOME/.cache/uconsole-r01/…`) and turns colour off so logs
+are quotable.
+
+**Open dependency for R4:** the kernel installs to `/usr/lib/modules/<version>/vmlinuz`, the layout
+the riscv64 package uses. The image repo's `boot.cmd` has to load that path (the lab's current
+`boot.scr` loads `vmlinuz-*-raw` from `/boot`). Nothing here decides which of the two moves.
+
+## CI: written, never run
+
+| file | job | status |
+|---|---|---|
+| `ci.yml` | `lint` (§2.6 forbidden paths, §2.2 no patch text) | body exists since R0; never run |
+| | `pin`, `release` | still disabled (`if: ${{ false }}`), TODO names the work; `pin` needs a `series-vN` tag |
+| `build.yml` | the build: `makepkg` in an `archlinux:base-devel` container cross-compiling with `riscv64-linux-gnu-gcc`, then records that `vmlinuz` is RISC-V ELF, that the uconsole DTBs are installed and how many modules there are | **unproven**: written in R2a, never executed |
+| `watch.yml` | `schedule` + `workflow_dispatch`: compare kernel.org `latest_stable` with `upstream-version`, open one issue per new version, then dispatch `build.yml` | **unproven**: written in R2a, never executed |
+
+The container tag is not digest-pinned (§5.5 wants `ci/toolchain.pin`), and GitHub's
+`ubuntu-latest` runners are not the build host, so treat these bodies as a specification that has
+not met a runner. The D4 tripwire in `watch.yml` (a separate issue if Arch's
+`linux-firmware-broadcom` ever ships the two Broadcom files) is a comment with a TODO, not code.
 
 ## What this repo owns (§2.2)
 
 | path | what it is |
 |---|---|
-| `packaging/PKGBUILD` | derived from Arch's `linux` packaging (source URL recorded in §2.2: `https://gitlab.archlinux.org/archlinux/packaging/packages/linux`, HTTP 200 on 2026-11-23) |
-| `packaging/uconsole-r01.install` | install scriptlet |
+| `packaging/PKGBUILD`, `packaging/.SRCINFO` | the package; `.SRCINFO` generated by `makepkg --printsrcinfo` |
 | `packaging/PKGBUILD.aur`, `packaging/.SRCINFO.aur` | generated at release time only (§3.5); AUR cannot carry a submodule |
-| `config/arch-config`, `config/r01.fragment` | the config delta against Arch's config heritage |
-| `dts/` | `Makefile`, `sun20i-d1-uconsole.dts`, `sun20i-d1-uconsole.dtsi` — permitted because a DTS is a factual hardware description (D4) |
-| `ci/build.sh`, `ci/watch-upstream.sh`, `ci/make-aur-pkgbuild.sh`, `ci/toolchain.pin` | build, watcher and AUR-generation scripts; `toolchain.pin` holds the riscv64 toolchain URL + sha256 (§5.5) |
-| `patches/` | **the only submodule** → `uconsole-r01-patches`, pinned to a `series-vN` tag (edge E1) |
-| `upstream-version` | one line, currently `7.3.5`: the pristine kernel release the series applies to |
-| package name / split | `linux-uconsole-r01`, `pkgver=7.3.5.r01.2`-style per D6 |
+| `ci/makepkg-riscv64.conf` | the cross `makepkg` configuration |
+| `ci/build.sh`, `ci/watch-upstream.sh`, `ci/make-aur-pkgbuild.sh`, `ci/toolchain.pin` | planned in §4.2; `build.yml`/`watch.yml` carry the logic today, `toolchain.pin` is still missing |
+| `patches/` | **the only submodule** → `uconsole-r01-patches`, pinned to a `series-vN` tag (edge E1); still the R0 placeholder |
+| `config/`, `dts/` | intended owners of the config delta and the DTS (§4.2); neither is populated — the DTS come from the series, the config fragment from the patches repo |
+| `upstream-version` | one line, `7.3.5`: the pristine kernel release the series applies to |
 
 ## What this repo must never contain (§2.2, enforced by `lint`)
 
 - Patch text — the series is the `patches/` submodule; a second copy of any patch is a bug.
 - The vendor kernel or any of its artefacts: `vmlinuz-stock*`, `uc_board.dtb`, `backup.bin*`, GRUB
-  configs, `Image-5.4*`, any `*.ko`.
+  configs, `Image-5.4*`, any `*.ko`. The kernel *package* is built here; a kernel *image of the
+  vendor's* is not.
 - Rootfs files, firmware blobs, partition layout, credentials.
-- Anything on the cross-cutting forbidden list (§2.6), which applies identically to all five repos:
-  `pkg/`, `ref/`, `harvest/`, `vmlinuz-stock*|uc_board.dtb|backup\.bin*|grub\.cfg|extlinux\.conf`,
-  `Image-5\.4*|linux-5\.4*|\.ko$|lib/modules/`, `ML-TRIED|ML-OK`.
+- Anything on the cross-cutting forbidden list (§2.6): `pkg/`, `ref/`, `harvest/`,
+  `vmlinuz-stock*|uc_board.dtb|backup\.bin*|grub\.cfg|extlinux\.conf`, `Image-5\.4*|linux-5\.4*|\.ko$|lib/modules/`,
+  `ML-TRIED|ML-OK`.
 
 This is why the packaging directory is `packaging/` and not `pkg/`: `pkg/` is the lab's name for the
-vendor patch set (§2.6), and `pkg/` is also what `makepkg` calls its build directory — so `.gitignore`
-covers it as well.
+vendor patch set (§2.6), and `pkg/` is also what `makepkg` calls its build directory — so
+`.gitignore` covers it as well.
 
 ## Layout (§4.2, depth 2)
 
 ```
 patches/    placeholder; becomes the git submodule pinned to series-vN (R2, edge E1)
-config/     arch-config, r01.fragment
-dts/        Makefile, sun20i-d1-uconsole.dts, sun20i-d1-uconsole.dtsi
-packaging/  PKGBUILD, PKGBUILD.aur (generated), .SRCINFO.aur, uconsole-r01.install
-ci/         build.sh, watch-upstream.sh, make-aur-pkgbuild.sh, toolchain.pin
+config/     empty: the config base is arch/riscv/configs/defconfig + the patches fragment
+dts/        empty: the DTS come from the series, they are not re-authored here
+packaging/  PKGBUILD, .SRCINFO, PKGBUILD.aur (generated), .SRCINFO.aur (generated)
+ci/         makepkg-riscv64.conf (build.sh, watch-upstream.sh, make-aur-pkgbuild.sh, toolchain.pin pending)
 ```
 
 ## Version (D6, §3.4)
 
 `<upstream-kernel-version>-r01.<n>` — one upstream number, inherited, never invented. Git tag
-`v7.3.5-r01.2`; Arch `pkgver=7.3.5.r01.2` with `pkgrel=1` (Arch forbids `-` in `pkgver`). `<n>`
-increments on any change to the series, the config fragment or the DTS. A packaging-only change (a
-dependency, a scriptlet) is `pkgrel+1` and nothing else.
-
-## CI: what it proves today
-
-`ci.yml` runs exactly one job with a body, `lint`: it fails on any tracked path matching §2.6 and on
-any tracked `*.patch`/`*.diff` (§2.2). Nothing else is claimed.
-
-`pin`, `build` and `release` in `ci.yml`, and `watch` in `watch.yml` (§5.2, §5.3), are present as
-**disabled** jobs (`if: ${{ false }}`) with the work named in a TODO. Enabling them is R2's job. They
-are disabled rather than stubbed-green because a green run must mean the job's stated assertion and
-nothing more (§5.1 rule 2, §5.6).
-
-When R2 finishes, a green run will prove: *the pinned series builds a RISC-V kernel package with this
-repo's config and DTS, and installs no modules.* It will still not prove that it boots (§5.6).
+`v7.3.5-r01.1`; Arch `pkgver=7.3.5.r01.1` with `pkgrel=1` (Arch forbids `-` in `pkgver`), and the
+kernel's own `make kernelrelease` says `7.3.5-r01.1` so the tag, the package and
+`/usr/lib/modules/<version>` all agree. `<n>` in `_r01rel` increments on any change to the series,
+the config fragment or the DTS. A packaging-only change (a dependency, a scriptlet) is `pkgrel+1`
+and nothing else.
 
 ## Licence — inherited, never invented (D5)
 

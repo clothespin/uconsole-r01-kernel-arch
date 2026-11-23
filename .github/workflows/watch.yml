@@ -1,7 +1,11 @@
 name: watch-upstream
 
-# docs/design-repos.md §5.3: one job, `watch`. It opens an *issue*, never a PR, and one open issue
-# per upstream version, ever. R0 created this file with the job disabled (§7).
+# docs/design-repos.md §5.3: one job, `watch`. It opens an *issue*, never a PR, and one issue per
+# upstream version, ever. R0 created this file with the job disabled (§7); R2a wrote the body.
+#
+# UNPROVEN.  No runner has executed this file, and `workflow_dispatch` exists so that a human can
+# test it against a fake bump when a runner first exists.  `if: ${{ false }}` was removed only
+# because the body is now the specification below — not because anything has run.
 
 on:
   schedule:
@@ -13,15 +17,75 @@ permissions:
 
 jobs:
   watch:
-    # TODO(R2): read Arch `linux` pkgver (strip \.arch[0-9]+$), compare with upstream-version and
-    # kernel.org latest_stable.version, then fire one issue labelled upstream-release/needs-rebase
-    # with the rebase checklist (§5.3). Also the D4 tripwire: fire a separate issue if Arch's
-    # linux-firmware-broadcom file list ever gains brcmfmac43456-sdio.bin or BCM4345C5.hcd.
-    # `workflow_dispatch` exists so R2 can test it against a fake bump.
-    if: ${{ false }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
     steps:
-      - run: echo 'not implemented (R2)'
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Compare kernel.org latest_stable and Arch's pkgver with upstream-version
+        # §5.3: kernel.org is the trigger, upstream-version is what the series was cut against.
+        # Arch's pkgver is printed because the packaging here is derived from it (README "The
+        # PKGBUILD"), but a new Arch revision alone does not start a rebase: `pkgver` here follows
+        # the pristine release (D6), not `.archN`.
+        id: cmp
+        run: |
+          set -eu
+          latest=$(curl -fsSL https://www.kernel.org/releases.json \
+                   | python3 -c 'import json,sys; print(json.load(sys.stdin)["latest_stable"]["version"])')
+          arch=$(curl -fsSL "https://gitlab.archlinux.org/archlinux/packaging/packages/linux/-/raw/main/PKGBUILD" \
+                 | sed -n 's/^pkgver=//p' | sed 's/\.arch[0-9]*$//' || echo unknown)
+          series=$(tr -d '[:space:]' < upstream-version)
+          echo "kernel.org latest_stable=$latest  Arch linux pkgver=${arch:-unknown}  upstream-version=$series"
+          if [ "$latest" != "$series" ]; then
+            echo "new=$latest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: One issue per upstream version, ever
+        if: steps.cmp.outputs.new != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.cmp.outputs.new }}
+        run: |
+          set -eu
+          title="rebase onto $VERSION"
+          found=$(gh issue list --state all --limit 1000 --search "in:title \"$title\"" --json number --jq 'length')
+          if [ "$found" -gt 0 ]; then
+            echo "an issue for '$title' already exists — not opening a second one"
+            exit 0
+          fi
+          cat > /tmp/rebase-issue.md <<'EOF'
+          Kernel.org has a stable release the series here was not cut against.
+
+          Checklist (§5.3) — this repo never rebases itself:
+          - [ ] `patches` repo: rebase onto the new release, regenerate, `series/series` re-ordered
+                if a patch was absorbed upstream, bump `compat/upstream-versions.txt` (tarball sha256)
+          - [ ] this repo: bump `upstream-version`, `pkgver`/`_r01rel` per D6, tag `v<version>-r01.<n>`
+          - [ ] `makepkg --verifysource` then `makepkg -c -o` with `ci/makepkg-riscv64.conf` — the
+                series must apply to the pristine tarball and every fragment symbol must survive
+          - [ ] full build, then the image repo (R4) and the hardware
+          EOF
+          # The two labels are repo settings; §5.3 names them and `gh` fails if one is missing.
+          gh issue create --title "$title" --label upstream-release --label needs-rebase \
+            --body-file /tmp/rebase-issue.md
+
+      - name: Re-apply the series and build against the new release
+        # Fires the same reusable build the main pipeline uses.  Against a fresh upstream version and
+        # an unrebased series this is *expected* to fail inside prepare() — that failure is the
+        # signal that a rebase is owed, and it is why the issue above is opened first.
+        if: steps.cmp.outputs.new != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml
+
+      - name: D4 tripwire — Broadcom firmware shipped by Arch
+        # TODO(§5.3, D4): fire a separate issue if Arch's linux-firmware-broadcom file list ever
+        # gains brcmfmac43456-sdio.bin or BCM4345C5.hcd. Not implemented: the file list has to be
+        # queried per package release (`pacman -Fl` needs an Arch host or a sync db download), and
+        # no runner has ever run this file, so writing the query would be writing untested code
+        # against a URL nobody has fetched.
+        run: |
+          echo "D4 tripwire not implemented (§5.3); see README"
