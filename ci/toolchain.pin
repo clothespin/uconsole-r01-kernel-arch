@@ -1,0 +1,20 @@
+# Toolchain pin: what built the package that R2b recorded.
+#
+# Cross builds are done from x86_64 with the distribution riscv64 cross
+# toolchain, not with the project's tc-prebuilt binaries.  The reason is
+# measured: the prebuilt compiler that Arch's riscv64.config-patch expects
+# (GCC 8.1) fails on arch/riscv/kvm/vcpu.c:649, while the distribution
+# riscv64-linux-gnu-gcc 16.2.1 compiles the same object - and kvm is disabled
+# in our fragment anyway, so the object only exists because the pristine
+# .config is wider than ours.
+#
+# Format: key = value, one per line.  Regenerate with scripts/pin-toolchain.sh.
+
+carch            = riscv64
+chost            = riscv64-unknown-linux-gnu
+cross_compile    = /usr/bin/riscv64-linux-gnu-
+gcc              = 16.2.1 20260810
+gcc_package      = gcc 16.2.1+r23+gd564253eb6c8-1
+binutils_package = binutils 2.47-4
+makepkg          = 7.1.0
+makeflags        = -j16

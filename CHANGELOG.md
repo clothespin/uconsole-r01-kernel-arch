@@ -1,5 +1,17 @@
 # Changelog — uconsole-r01-kernel-arch
 
+## 7.3.5.r01.1-1 (2026-11-22)
+
+First package this repo produced. Built from the pristine 7.3.5 tarball plus the 19-patch series with
+`riscv64-linux-gnu-gcc` 16.2.1: `linux-uconsole-r01-7.3.5.r01.1-1-riscv64.pkg.tar.zst`, 16 012 389
+bytes, sha256 `86c22833...b56403fc97`, containing `vmlinuz`, 67 DTBs (two for this board) and 210
+modules. Not installed, not booted, not tagged, not pushed: a nameable artifact is not a release.
+
+The build needed `CROSS_COMPILE` to point at the distribution cross toolchain. The prebuilt GCC 8.1
+the riscv config patch assumes cannot compile `arch/riscv/kvm/vcpu.c` (measured, and pinned in
+`ci/toolchain.pin`).
+
+
 Format: one section per git tag, newest first. The tag is the version (`v7.3.5-r01.2`, D6); the
 section says what changed against the previous tag and cites the evidence for it.
 

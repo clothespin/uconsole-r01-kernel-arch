@@ -5,10 +5,10 @@ the `linux-uconsole-r01` package. Created in WBS **R0** (`16-publish-wbs.md`) fr
 design **`design-repos.md` §2.2/§4.2** — that design is the source of every rule below, and it is the
 authority if this README and it disagree.
 
-**State: R2a.** The PKGBUILD exists, the cross `makepkg` configuration exists, `prepare()` is proven
-against the pristine 7.3.5 tarball, and the kernel **build is not finished**: no package has been
-built, no workflow has ever run. The transcript of what did run is in "What is proven" below, and
-nothing outside it is claimed.
+**State: R2b - the package builds.** `linux-uconsole-r01 7.3.5.r01.1-1` was produced from the
+pristine 7.3.5 tarball plus the 19-patch series with the distribution cross toolchain (2 m 47 s,
+16 MiB, 67 DTBs of which 2 are ours, 210 modules). No workflow has ever run, and nothing has been
+installed or booted. The transcript is in "What is proven"; nothing outside it is claimed.
 
 ## What is proven (run on 2026-11-22, on the build host, from `packaging/`)
 
@@ -91,6 +91,25 @@ arch/riscv/kvm/vcpu.o: ELF 64-bit LSB relocatable, UCB RISC-V, RVC, soft-float A
 
 `.SRCINFO` was generated with `makepkg --printsrcinfo` from the same PKGBUILD and is committed.
 
+5. `CROSS_COMPILE=/usr/bin/riscv64-linux-gnu- makepkg -C --config ../ci/makepkg-riscv64.conf` - the
+   build completes and `package()` runs (2 m 47 s wall, 32 m 31 s user on 16 jobs):
+
+```
+==> Tidying install...
+  -> Removing doc files...
+==> Creating package "linux-uconsole-r01"...
+  -> Generating .PKGINFO file...
+  -> Compressing package...
+==> Finished making: linux-uconsole-r01 7.3.5.r01.1-1 (Sun Nov 22 23:07:56 2026)
+```
+
+   Artifact: `linux-uconsole-r01-7.3.5.r01.1-1-riscv64.pkg.tar.zst`, 16 012 389 bytes, sha256
+   `86c2283370f0313c740f435a1e695e01b10ea94380b1774cbaf303b56403fc97`. Contents checked by listing
+   the archive: `usr/lib/modules/7.3.5-r01.1/vmlinuz` (gzip, 9 839 416 B), 67 `.dtb`, 210 `.ko`,
+   and both board trees
+   (`dtb/allwinner/sun20i-d1-clockworkpi-uconsole{,-bt}.dtb`). The compiler is pinned in
+   `ci/toolchain.pin`.
+
 ## How far it got, and how to continue
 
 The build stopped inside `arch/riscv/kvm`; no `Image`, no module, no `pkg.tar.zst` was produced.
@@ -119,9 +138,9 @@ which already exists!  Skipping patch.
 
 ## What is not proven
 
-- **No package was built.** No `linux-uconsole-r01-7.3.5.r01.1-1-riscv64.pkg.tar.zst` exists, so the
-  `package()` layout below (vmlinuz, DTB tree, modules) is written but never executed. Nothing about
-  installing, booting or the panel is proven here; that is the image repo (R4) and the hardware.
+- **Nothing is installed or booted.** The package exists and its contents were listed, but it has
+  never been installed into a rootfs, never booted, and the panel/codec/Bluetooth it carries have not
+  been exercised from these bytes. That is the image repo (R4) and the hardware.
 - **No CI runner has ever executed these workflows.** `ci.yml` and `watch.yml` were skeletons in R0;
   R2a fills in `build.yml` and the watcher, and none of it has run once. A green run would mean what
   the job says and nothing more (`design-repos.md` §5.6) — but there has been no green run.
@@ -129,9 +148,11 @@ which already exists!  Skipping patch.
   and no `series-vN` tag, so `packaging/PKGBUILD` reads the series from `patches/series` and
   `patches/ci/boot-config.fragment` and the directory is still the R0 placeholder plus a
   hand-placed copy for the run above. Pinning to a tag (edge E1) and `pin` in CI are R1/R2 work.
-- **`ci/toolchain.pin` (§5.5) does not exist**, so the cross toolchain is whatever
-  `ci/makepkg-riscv64.conf` names: the project's prebuilt tree by default, which cannot build 7.3.5,
-  overridable by `CROSS_COMPILE` or by the host's `riscv64-linux-gnu-gcc` 16.2.1.
+- **`ci/toolchain.pin` exists but is hand-written.** It records GCC 16.2.1 (20260810), binutils
+  2.47-4 and makepkg 7.1.0 as measured on the build host; `scripts/pin-toolchain.sh`, which the file
+  names, does not exist yet, so regenerating it is manual. `ci/makepkg-riscv64.conf` still defaults
+  `CROSS_COMPILE` to the project prebuilt tree, which cannot build 7.3.5 - the passing build
+  overrode it.
 - **D13's "no modules" is not met by this config.** The gate fragment keeps `CONFIG_DRM=m`, so
   `drm` and `drm_sun4i` are modules and `/usr/lib/modules/<version>/kernel` will exist. Whether the
   shipped config should set `CONFIG_DRM=y` (making `DRM_SUN4I=y` possible, and the module tree empty)
