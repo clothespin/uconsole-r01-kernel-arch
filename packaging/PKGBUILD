@@ -56,7 +56,7 @@ _upstreamver="$(<"$startdir/../upstream-version")"
 _r01rel=4
 
 pkgver=${_upstreamver}.r01.${_r01rel}
-pkgrel=1
+pkgrel=2
 pkgdesc='Linux for the ClockworkPi uConsole R-01 (Allwinner D1)'
 arch=(riscv64)
 url='https://www.kernel.org'
@@ -143,6 +143,7 @@ IS_PROBE_SYMBOL() {
 # looks alive and is not (measured 2026-11-23: BRCMFMAC, TUN, NF_TABLES and
 # USB_G_SERIAL were all absent from a package built from defconfig + fragment).
 BOARD_REQUIRED='
+  CONFIG_USB_NET_RNDIS_HOST
 CONFIG_DRM_SUN4I CONFIG_DRM_SUN6I_DSI CONFIG_BACKLIGHT_CLASS_DEVICE
 CONFIG_BRCMFMAC CONFIG_CFG80211 CONFIG_BT CONFIG_BT_HCIUART
 CONFIG_MMC_SUNXI CONFIG_EXT4_FS CONFIG_I2C_MV64XXX
