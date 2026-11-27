@@ -19,4 +19,4 @@ texts live. It deliberately grants nothing on its own authority.
    text and record it in this table.
 2. Do not copy the vendor kernel, its DTBs or its bootloader into this repo — D3/D4 and §2.2 forbid
    it, so there is no vendor licence question here to answer.
-3. Firmware blobs are `rootfs-arch`'s business, not this repo's (§2.7).
+3. Firmware blobs are `uconsole-r01-board`'s business, not this repo's (§2.7).
