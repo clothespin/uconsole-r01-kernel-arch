@@ -10,7 +10,7 @@ R0 cannot create the submodule: there is no remote yet, and R0 creates repos wit
 
 Still a placeholder: `uconsole-r01-patches` has no remote and no `series-vN` tag, so there is
 nothing to pin. What is here for the verification in the README is a plain copy of that repo at
-commit `bddf0218efba88c2c7a8bc140a01674bcf44ac1a` (`series/series`, `series/0001..0019-*.patch`,
+commit `624c0366fd6aaec3d7012a8ca89c6ba9f63a62a9` (`series/series`, `series/0001..0019-*.patch`,
 `ci/boot-config.fragment`). It is **not committed** — the patch files are ignored by `.gitignore`
 (`*.patch`), which is also what keeps `lint` green — and it must not be committed: patch text
 lives in the series repo, and the real fix is the submodule, not a copy.

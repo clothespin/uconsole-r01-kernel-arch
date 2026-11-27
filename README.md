@@ -14,7 +14,7 @@ installed or booted. The transcript is in "What is proven"; nothing outside it i
 
 All four commands used `--config ../ci/makepkg-riscv64.conf` (CARCH=riscv64, CHOST=riscv64-unknown-linux-gnu,
 CROSS_COMPILE=the project's prebuilt tree). The series was read from a plain copy of
-`uconsole-r01-patches` at commit `bddf0218efba88c2c7a8bc140a01674bcf44ac1a` placed at `patches/`,
+`uconsole-r01-patches` at commit `624c0366fd6aaec3d7012a8ca89c6ba9f63a62a9` placed at `patches/`,
 because the submodule R1 creates does not exist yet (see "What is not proven").
 
 1. `makepkg --verifysource` — the tarball is the release the series was cut against:
