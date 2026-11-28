@@ -16,6 +16,22 @@ repositories, booted on the lab board from a fresh card and passed the lab's acc
 on the board before was a build-host build of the same version compiled by the vendor's GCC 8.1.0
 (its kernel names `C-SKY RISCV Tools V1.8.4 B20200702`).
 
+**Reproducible.** The same commits give the same package, byte for byte, wherever they are built:
+`ci/build.sh` dates the build by the last commit that changed its inputs (`SOURCE_DATE_EPOCH`, which
+the PKGBUILD turns into the kernel's build timestamp) and builds in the image and against the day of
+Arch's archive that `ci/build-env` pins. From commit `64c2618` on 2026-11-28, four builds on three
+machines - two on the build host, this repository's CI, and `uconsole-r01-image`'s pipeline -
+gave one package, `eb1a6847…`. Before, each build stamped its start time, and two CI builds of
+the same commits gave two hashes. To check a package:
+
+```
+ci/use-series.sh <uconsole-r01-patches at patches/PATCHES-REV>
+ci/build.sh                      # the package's hash is printed at the end
+```
+
+A package built before `ci/build.sh` existed rebuilds with its own date in the environment
+(`SOURCE_DATE_EPOCH` = the `builddate` in its `.PKGINFO`).
+
 "What is proven" below is the transcript of the first build, of r01.1, on 2026-11-22; its figures
 (210 modules, the defconfig base) are that build's.
 
@@ -149,11 +165,8 @@ which already exists!  Skipping patch.
 
 - **One board.** A CI-built package has run on the lab board (above); no other uConsole has run
   any build of it.
-- **Builds are not reproducible.** Two CI builds of the same commits on 2026-11-28 - this
-  repository's and `uconsole-r01-image`'s pipeline - gave packages with different hashes
-  (`96e061f5…` and `a79b5b07…`). At least the kernel's build time, which its version string
-  carries, and the package's build date differ; nothing else has been compared, and nothing pins
-  them yet.
+- **Reproducible across days only while the pinned environment can be fetched.** `ci/build-env`
+  names an image digest on Docker Hub and a day of archive.archlinux.org; a rebuild needs both.
 - **The `patches/` submodule does not exist.** R1 delivered the series as a local repo with no remote
   and no `series-vN` tag, so `packaging/PKGBUILD` reads the series from `patches/series` and
   `patches/ci/boot-config.fragment` and the directory is still the R0 placeholder plus a
@@ -212,7 +225,7 @@ the riscv64 package uses. The image repo's `boot.cmd` has to load that path (the
 |---|---|---|
 | `ci.yml` | `lint` (§2.6 forbidden paths, §2.2 no patch text) | runs on every push since 2026-11-28, green |
 | | `pin`, `release` | still disabled (`if: ${{ false }}`), TODO names the work; `pin` needs a `series-vN` tag |
-| `build.yml` | the build: the series from `uconsole-r01-patches` with a read-only deploy key, `makepkg` in an `archlinux:base-devel` container cross-compiling with `riscv64-linux-gnu-gcc`, then fails unless `vmlinuz` and both uconsole DTBs are in the archive; uploads the package | runs on every push to `main` since 2026-11-28, green: 43 min on GitHub's 2-core runner |
+| `build.yml` | the build, through `ci/build.sh`: the series from `uconsole-r01-patches` with a read-only deploy key, `makepkg` in the pinned container cross-compiling with `riscv64-linux-gnu-gcc`, then fails unless `vmlinuz` and both uconsole DTBs are in the archive; uploads the package | runs on every push to `main` that changes more than Markdown, since 2026-11-28, green: 31-43 min on GitHub's 2-core runner |
 | `watch.yml` | `schedule` + `workflow_dispatch`: compare kernel.org `latest_stable` with `upstream-version`, open one issue per new version, then dispatch `build.yml` | **unproven**: written in R2a, never executed |
 
 The container tag is not digest-pinned (§5.5 wants `ci/toolchain.pin`): the compiler is whatever
