@@ -3,8 +3,8 @@ name: watch-upstream
 # One job, `watch`. It opens an *issue*, never a PR, and one issue per upstream version, ever.
 # This file was created with the job disabled; the body came with the first PKGBUILD.
 #
-# UNPROVEN.  No runner has executed this file, and `workflow_dispatch` exists so that a human can
-# test it against a fake bump when a runner first exists.  `if: ${{ false }}` was removed only
+# UNPROVEN.  It has not run yet: none is listed on 2026-11-28, though it is active and scheduled
+# daily.  `workflow_dispatch` lets a human try it by hand.  `if: ${{ false }}` was removed only
 # because the body is now the specification below — not because anything has run.
 
 on:
@@ -23,8 +23,6 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Compare kernel.org latest_stable and Arch's pkgver with upstream-version
         # kernel.org is the trigger, upstream-version is what the series was cut against.
@@ -63,10 +61,11 @@ jobs:
           Checklist — this repo never rebases itself:
           - [ ] `patches` repo: rebase onto the new release, regenerate, `series/series` re-ordered
                 if a patch was absorbed upstream, bump `compat/upstream-versions.txt` (tarball sha256)
-          - [ ] this repo: bump `upstream-version`, `pkgver`/`_r01rel` per README "Version", tag `v<version>-r01.<n>`
-          - [ ] `makepkg --verifysource` then `makepkg -c -o` with `ci/makepkg-riscv64.conf` — the
-                series must apply to the pristine tarball and every fragment symbol must survive
-          - [ ] full build, then the image repo and the hardware
+          - [ ] this repo: bump `upstream-version`, point `patches/PATCHES-REV` at the new series
+                (`patches/README.md`), move `_r01rel` per README "Version"
+          - [ ] `ci/use-series.sh` and `ci/build.sh` — the series must apply to the pristine tarball
+                and every symbol `config/r01.config` builds in must stay built in
+          - [ ] the root filesystem and image repositories pin the new package; then the hardware
           EOF
           # The two labels are repo settings, and `gh` fails if one is missing.
           gh issue create --title "$title" --label upstream-release --label needs-rebase \
@@ -85,7 +84,7 @@ jobs:
         # TODO: fire a separate issue if Arch's linux-firmware-broadcom file list ever
         # gains brcmfmac43456-sdio.bin or BCM4345C5.hcd. Not implemented: the file list has to be
         # queried per package release (`pacman -Fl` needs an Arch host or a sync db download), and
-        # no runner has ever run this file, so writing the query would be writing untested code
-        # against a URL nobody has fetched.
+        # this file has not run yet, so writing the query would be writing untested code against a
+        # URL nobody has fetched.
         run: |
           echo "Broadcom firmware tripwire not implemented; see README"
