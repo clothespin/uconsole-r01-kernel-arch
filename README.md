@@ -66,7 +66,7 @@ downloading it; `8f293f8…f0990` is the digest the patches repo pins in `compat
 ==> Starting prepare()...
 Setting version...
   -> Applying 0001-riscv-emulate-fence-tso-when-ztso-is-not-advertised.patch
-  [... 0002-0018 elided ...]
+  [... 0002–0018 elided ...]
   -> Applying 0019-riscv-dts-allwinner-uconsole-add-a-bluetooth-enabled-variant.patch
   -> 19 patches applied
 Setting config...
@@ -85,7 +85,7 @@ Prepared linux-uconsole-r01 version 7.3.5-r01.1
 The run touched 27 distinct paths, which is the delta the patches repo measures, left no `.rej`/`.orig`
 behind, and the two DTS files the board needs are in the tree (`arch/riscv/boot/dts/allwinner/sun20i-d1-clockworkpi-uconsole{,-bt}.dts`); 7291-line
 `.config`, `CONFIG_PHY_SUN4I_USB=y` and `CONFIG_MMC_SUNXI=y` as the fragment asks. The `-o` run also showed
-that `-c` (lowercase, clean *after* a build) does not make a `-o` run repeatable - see "How far it got"
+that `-c` (lowercase, clean *after* a build) does not make a `-o` run repeatable - see "Building by hand"
 below.
 
 3. `makepkg -e --noprepare` (reuse the prepared tree, 326-line log) - the build starts and, with the **config's default toolchain**, dies in the compiler after 111 `CC` lines:
