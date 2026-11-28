@@ -12,9 +12,12 @@ name: ci
 
 on:
   pull_request:
+    paths-ignore: ['**.md']
   push:
     branches: [main]
     tags: ['v*']
+    # A change to Markdown alone builds nothing: the build is 43 minutes on the runner.
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
 permissions:

@@ -30,3 +30,6 @@ PKGBUILD.aur
 # a stray patch is a §2.2 violation; `lint` still fails on a tracked one
 *.patch
 *.diff
+
+# downloads ci/build.sh keeps between builds: the kernel tarball and pacman's packages
+.cache/

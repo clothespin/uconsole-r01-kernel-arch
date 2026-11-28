@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Build the kernel package inside an Arch Linux container, cross-compiling for riscv64.
 #
-#   docker run --rm -v "$PWD:/src" -w /src archlinux:base-devel bash ci/build-in-container.sh
+# Started by ci/build.sh, which picks the pinned image and sets SOURCE_DATE_EPOCH and
+# ARCH_ARCHIVE_DATE; use that rather than starting this by hand.
 #
 # The patch files must already be in patches/series/ (ci/use-series.sh).  The compiler is Arch's
 # riscv64-linux-gnu-gcc, as ci/toolchain.pin says; the package lands in packaging/.  The kernel
 # source tarball is downloaded by makepkg into .cache/kernel-src/ unless it is already there, and
 # checked against the sha256 in packaging/PKGBUILD either way.
+#
+# With ARCH_ARCHIVE_DATE set, every package in the container is moved to that day's version from
+# the Arch Linux Archive before anything is built, so the toolchain does not depend on the day of
+# the build.  With SOURCE_DATE_EPOCH set, makepkg and the kernel take their timestamps from it.
+# Both together make the package the same bytes wherever it is built.
 #
 # makepkg runs as a user with the uid that owns the mounted tree, so what the build writes there
 # belongs to whoever started the container - the CI runner, or you - and nothing in the tree
@@ -14,19 +20,35 @@
 # user instead, and the runner could then not clean up its own .git/config.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-pacman -Syu --noconfirm --needed git bc binutils cpio gettext libelf openssl pahole perl python \
-	tar xxhash xz zlib zstd riscv64-linux-gnu-gcc sudo >/dev/null
-echo "build-in-container: $(riscv64-linux-gnu-gcc --version | head -1); $(nproc) cores"
 owner=$(stat -c %u .)
+group=$(stat -c %g .)
+
+if [ -n "${ARCH_ARCHIVE_DATE:-}" ]; then
+	echo "Server = https://archive.archlinux.org/repos/$ARCH_ARCHIVE_DATE/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
+	pacman -Syyuu --noconfirm >/dev/null
+	echo "build-in-container: every package moved to the Arch archive of $ARCH_ARCHIVE_DATE"
+else
+	pacman -Syu --noconfirm >/dev/null
+	echo "build-in-container: WARNING - no ARCH_ARCHIVE_DATE: the toolchain is whatever the mirrors carry today"
+fi
+pacman -S --noconfirm --needed git bc binutils cpio gettext libelf openssl pahole perl python \
+	tar xxhash xz zlib zstd riscv64-linux-gnu-gcc sudo >/dev/null
+echo "build-in-container: $(riscv64-linux-gnu-gcc --version | head -1); $(riscv64-linux-gnu-ld --version | head -1); $(nproc) cores"
+[ -n "${SOURCE_DATE_EPOCH:-}" ] ||
+	echo "build-in-container: WARNING - no SOURCE_DATE_EPOCH: the package will carry this build's time"
+
 if ! id builder >/dev/null 2>&1; then
 	if [ "$owner" != 0 ]; then useradd -m -u "$owner" builder; else useradd -m builder; fi
 fi
 # A tree owned by root (a root-run checkout) is the one case where the build user gets it.
 [ "$owner" != 0 ] || chown -R builder:builder .
 su builder -s /bin/bash -c "mkdir -p '$PWD/.cache/kernel-src'"
-su builder -s /bin/bash -c "cd packaging && CROSS_COMPILE=/usr/bin/riscv64-linux-gnu- \
-	SRCDEST=$PWD/.cache/kernel-src MAKEFLAGS=-j$(nproc) \
+su builder -s /bin/bash -c "cd packaging && SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-} \
+	CROSS_COMPILE=/usr/bin/riscv64-linux-gnu- SRCDEST=$PWD/.cache/kernel-src MAKEFLAGS=-j$(nproc) \
 	makepkg --config ../ci/makepkg-riscv64.conf --nodeps --noconfirm --cleanbuild"
+# The package cache is mounted from the tree; give what pacman downloaded back to its owner.
+[ "$owner" = 0 ] || chown -R "$owner:$group" /var/cache/pacman/pkg 2>/dev/null || true
+
 pkg=$(ls packaging/*.pkg.tar.zst)
 bsdtar -tf "$pkg" > /tmp/files.txt
 grep -qE '^usr/lib/modules/[^/]+/vmlinuz$' /tmp/files.txt || { echo "build-in-container: no vmlinuz in $pkg" >&2; exit 1; }

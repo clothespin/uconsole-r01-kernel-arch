@@ -1,0 +1,15 @@
+# The environment the kernel package is built in, pinned so that the same commits give the same
+# package, byte for byte, on any machine and on any day.  Read by ci/build.sh.
+#
+# ARCH_IMAGE         the archlinux:base-devel image, by digest: the tag moves every week.
+# ARCH_ARCHIVE_DATE  the day of the Arch Linux Archive (archive.archlinux.org) whose packages the
+#                    build installs and upgrades to (pacman -Syyuu), instead of whatever the mirrors
+#                    carry on the day of the build.  It fixes the cross compiler, binutils, flex,
+#                    perl, python and everything else the build runs.
+#
+# Changing either is a deliberate toolchain update, and changes the package's bytes.
+# Measured 2026-11-28: the 2026/11/27 snapshot carries 181 of the 182 package versions CI built
+# 96e061f5... with (flex is 2.7.6 there, 2.7.9 in CI's build), and the image below is the one a
+# rebuild on the build host used when it matched CI's package byte for byte.
+ARCH_IMAGE=archlinux@sha256:949ecb1661609ab7e8f6854ba03efd62792e7a796313738e94b040c095c20d91
+ARCH_ARCHIVE_DATE=2026/11/27

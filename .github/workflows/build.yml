@@ -2,16 +2,16 @@ name: build
 
 # The one job that builds the package (design-repos.md §5.2 `build`, §5.1 rule 2).
 #
-# Cross: x86_64 runner, CARCH=riscv64 via ci/makepkg-riscv64.conf and Arch's riscv64-linux-gnu-gcc
-# (ci/toolchain.pin), inside an archlinux:base-devel container.  The series comes from
+# Cross: x86_64 runner, CARCH=riscv64 via ci/makepkg-riscv64.conf and Arch's riscv64-linux-gnu-gcc,
+# inside the archlinux image and against the day of Arch's archive that ci/build-env pins, with
+# SOURCE_DATE_EPOCH from the last commit that changed the build's inputs (ci/build.sh): the same
+# commits give the same package wherever and whenever they are built.  The series comes from
 # uconsole-r01-patches at the commit patches/PATCHES-REV names; while that repository is private it
 # is read with a read-only deploy key (secret DEPLOY_KEY_PATCHES).  The same two scripts,
 # ci/use-series.sh and ci/build-in-container.sh, are what uconsole-r01-image's pipeline runs.
 #
 # A green run means exactly this: the series at that commit applies, the package builds, and the
-# archive holds vmlinuz and the two uconsole DTBs.  It does not mean the kernel boots.  The
-# container is a moving tag, not a digest: the toolchain is whatever Arch ships that day, and the
-# build prints which.
+# archive holds vmlinuz and the two uconsole DTBs.  It does not mean the kernel boots.
 
 on:
   workflow_call:
@@ -25,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # ci/build.sh dates the build by the last commit that changed its inputs
+          fetch-depth: 0
 
       - name: Which series commit this package is built from
         id: rev
@@ -47,8 +50,14 @@ jobs:
           path: .cache/kernel-src
           key: kernel-src-linux-7.3.5-8f293f83d54f0b7b9be56863ebc5e4ea79d73e530b4ae55c572be97ef39f0990
 
-      - name: makepkg in archlinux:base-devel
-        run: docker run --rm -v "$PWD:/src" -w /src archlinux:base-devel bash ci/build-in-container.sh
+      - name: pacman's packages from the pinned day of the archive, cached by the pin
+        uses: actions/cache@v4
+        with:
+          path: .cache/pacman-pkg
+          key: arch-pkgs-${{ hashFiles('ci/build-env') }}
+
+      - name: makepkg in the pinned container (ci/build.sh)
+        run: ci/build.sh
 
       - uses: actions/upload-artifact@v4
         with:
