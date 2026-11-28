@@ -2,8 +2,10 @@ name: build
 
 # The one job that builds the package (design-repos.md §5.2 `build`, §5.1 rule 2).
 #
-# UNPROVEN.  No runner has executed this file.  These repos have no CI runner yet (R2's exit
-# criterion "CI green" is met by nothing), and the container below is a moving tag, not a digest
+# UNPROVEN.  No runner has executed this file.  The repositories have runners since 2026-11-28
+# (private, on GitHub), but `build` is off: it needs the patch series from uconsole-r01-patches,
+# which this repository cannot read yet (a read-only deploy key is pending), and the checkout below
+# still expects a submodule that does not exist.  The container is also a moving tag, not a digest
 # (§5.5 `ci/toolchain.pin` does not exist).  Read it as the specification of what a build must
 # assert, never as evidence that the package builds.  The evidence that exists is the transcript in
 # README.md "What is proven", produced by hand on the build host.
