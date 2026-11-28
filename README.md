@@ -5,10 +5,19 @@ the `linux-uconsole-r01` package. Created in WBS **R0** (`16-publish-wbs.md`) fr
 design **`design-repos.md` §2.2/§4.2** — that design is the source of every rule below, and it is the
 authority if this README and it disagree.
 
-**State: R2b - the package builds.** `linux-uconsole-r01 7.3.5.r01.1-1` was produced from the
-pristine 7.3.5 tarball plus the 19-patch series with the distribution cross toolchain (2 m 47 s,
-16 MiB, 67 DTBs of which 2 are ours, 210 modules). Of the workflows only `lint` has run (green, on GitHub since 2026-11-28), and nothing has been
-installed or booted. The transcript is in "What is proven"; nothing outside it is claimed.
+**State, 2026-11-28: CI builds the package, and a CI-built package has passed on the board.**
+`build.yml` runs on every push to `main`: the series from `uconsole-r01-patches` at the commit
+`patches/PATCHES-REV` names, then `makepkg` in `archlinux:base-devel` with Arch's
+`riscv64-linux-gnu-gcc` 16.2.1 (`ci/use-series.sh`, `ci/build-in-container.sh`). Its first green
+run took 43 minutes on GitHub's 2-core runner and produced `linux-uconsole-r01 7.3.5.r01.4-2`: 326
+files, 140 modules, both uconsole DTBs. That package, in an image built from the other
+repositories, booted on the lab board from a fresh card and passed the lab's acceptance script,
+38 rows, none failed, including the 4G cycle (lab notes, not published). The package that had run
+on the board before was a build-host build of the same version compiled by the vendor's GCC 8.1.0
+(its kernel names `C-SKY RISCV Tools V1.8.4 B20200702`).
+
+"What is proven" below is the transcript of the first build, of r01.1, on 2026-11-22; its figures
+(210 modules, the defconfig base) are that build's.
 
 ## What is proven (run on 2026-11-22, on the build host, from `packaging/`)
 
@@ -138,21 +147,23 @@ which already exists!  Skipping patch.
 
 ## What is not proven
 
-- **Nothing is installed or booted.** The package exists and its contents were listed, but it has
-  never been installed into a rootfs, never booted, and the panel/codec/Bluetooth it carries have not
-  been exercised from these bytes. That is the image repo (R4) and the hardware.
-- **No runner has executed the build.** Since 2026-11-28 the repository is on GitHub (private) and `lint` runs green on every push; `ci.yml` and `watch.yml` were skeletons in R0;
-  R2a fills in `build.yml` and the watcher, and none of it has run once. A green run would mean what
-  the job says and nothing more (`design-repos.md` §5.6) — but there has been no green run.
+- **One board.** A CI-built package has run on the lab board (above); no other uConsole has run
+  any build of it.
+- **Builds are not reproducible.** Two CI builds of the same commits on 2026-11-28 - this
+  repository's and `uconsole-r01-image`'s pipeline - gave packages with different hashes
+  (`96e061f5…` and `a79b5b07…`). At least the kernel's build time, which its version string
+  carries, and the package's build date differ; nothing else has been compared, and nothing pins
+  them yet.
 - **The `patches/` submodule does not exist.** R1 delivered the series as a local repo with no remote
   and no `series-vN` tag, so `packaging/PKGBUILD` reads the series from `patches/series` and
   `patches/ci/boot-config.fragment` and the directory is still the R0 placeholder plus a
   hand-placed copy for the run above. Pinning to a tag (edge E1) and `pin` in CI are R1/R2 work.
 - **`ci/toolchain.pin` exists but is hand-written.** It records GCC 16.2.1 (20260810), binutils
   2.47-4 and makepkg 7.1.0 as measured on the build host; `scripts/pin-toolchain.sh`, which the file
-  names, does not exist yet, so regenerating it is manual. `ci/makepkg-riscv64.conf` still defaults
-  `CROSS_COMPILE` to the project prebuilt tree, which cannot build 7.3.5 - the passing build
-  overrode it.
+  names, does not exist yet, so regenerating it is manual. `ci/makepkg-riscv64.conf` defaults
+  `CROSS_COMPILE` to that compiler since 2026-11-28. Before, it defaulted to the vendor's prebuilt
+  GCC 8.1 in the lab tree, which failed on r01.1 (step 4 above) but did build r01.4: the package
+  that ran on the board until 2026-11-28 is that build.
 - **D13's "no modules" is not met by this config.** The gate fragment keeps `CONFIG_DRM=m`, so
   `drm` and `drm_sun4i` are modules and `/usr/lib/modules/<version>/kernel` will exist. Whether the
   shipped config should set `CONFIG_DRM=y` (making `DRM_SUN4I=y` possible, and the module tree empty)
@@ -201,12 +212,11 @@ the riscv64 package uses. The image repo's `boot.cmd` has to load that path (the
 |---|---|---|
 | `ci.yml` | `lint` (§2.6 forbidden paths, §2.2 no patch text) | runs on every push since 2026-11-28, green |
 | | `pin`, `release` | still disabled (`if: ${{ false }}`), TODO names the work; `pin` needs a `series-vN` tag |
-| `build.yml` | the build: `makepkg` in an `archlinux:base-devel` container cross-compiling with `riscv64-linux-gnu-gcc`, then records that `vmlinuz` is RISC-V ELF, that the uconsole DTBs are installed and how many modules there are | **unproven**: written in R2a, never executed |
+| `build.yml` | the build: the series from `uconsole-r01-patches` with a read-only deploy key, `makepkg` in an `archlinux:base-devel` container cross-compiling with `riscv64-linux-gnu-gcc`, then fails unless `vmlinuz` and both uconsole DTBs are in the archive; uploads the package | runs on every push to `main` since 2026-11-28, green: 43 min on GitHub's 2-core runner |
 | `watch.yml` | `schedule` + `workflow_dispatch`: compare kernel.org `latest_stable` with `upstream-version`, open one issue per new version, then dispatch `build.yml` | **unproven**: written in R2a, never executed |
 
-The container tag is not digest-pinned (§5.5 wants `ci/toolchain.pin`), and GitHub's
-`ubuntu-latest` runners are not the build host, so treat these bodies as a specification that has
-not met a runner. The D4 tripwire in `watch.yml` (a separate issue if Arch's
+The container tag is not digest-pinned (§5.5 wants `ci/toolchain.pin`): the compiler is whatever
+Arch ships the day of the build, and the build prints which. `watch.yml` has not met a runner. The D4 tripwire in `watch.yml` (a separate issue if Arch's
 `linux-firmware-broadcom` ever ships the two Broadcom files) is a comment with a TODO, not code.
 
 ## What this repo owns (§2.2)
