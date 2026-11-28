@@ -1,10 +1,10 @@
 name: ci
 
-# docs/design-repos.md §5.2 (jobs), §5.7 (permissions). R0 created this file (§7) and only `lint`
-# had a body. R2a gave `build` a body — via the reusable .github/workflows/build.yml, so the build
-# exists once; `lint` alone established that CI cannot catch unwatched breakage. `pin` and `release`
-# stay disabled with `if: ${{ false }}` — a job with no body must not report green, because a green
-# run means the job's stated assertion and nothing more (§5.1 rule 2, §5.6).
+# When this file was created only `lint` had a body. `build` got one with the first PKGBUILD — via
+# the reusable .github/workflows/build.yml, so the build exists once; `lint` alone established that
+# CI cannot catch unwatched breakage. `pin` and `release` stay disabled with `if: ${{ false }}` — a
+# job with no body must not report green, because a green run means the job's stated assertion and
+# nothing more.
 #
 # The repository has a runner since 2026-11-28 (private, on GitHub).  `build` reads the series from
 # uconsole-r01-patches, private too, with a read-only deploy key (secret DEPLOY_KEY_PATCHES), which
@@ -30,53 +30,52 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: false
-      - name: Forbidden tracked paths (§2.6) and no patch text here (§2.2)
+      - name: Forbidden tracked paths and no patch text here
         run: |
           set -eu
-          # §2.6, identical in all five repos. Path-based, so it catches the artefact whether or
-          # not anyone looks at its contents.
+          # The no-vendor-kernel path list, identical in all five repos. Path-based, so it catches
+          # the artefact whether or not anyone looks at its contents.
           pattern='(^|/)(pkg|ref|harvest)/|vmlinuz-stock|uc_board\.dtb|backup\.bin|grub\.cfg|extlinux\.conf|Image-5\.4|linux-5\.4|\.ko$|(^|/)lib/modules/|ML-TRIED|ML-OK'
           hits=$(git ls-files | grep -E "$pattern" || true)
           if [ -n "$hits" ]; then
-            echo "::error::forbidden tracked paths (design-repos.md §2.6):"
+            echo "::error::forbidden tracked paths:"
             echo "$hits"
             exit 1
           fi
-          # §2.2: the series arrives as the `patches/` submodule and nowhere else.
+          # The series lives in uconsole-r01-patches; ci/use-series.sh copies it in for a build.
           patchtext=$(git ls-files '*.patch' '*.diff' || true)
           if [ -n "$patchtext" ]; then
-            echo "::error::patch text tracked in the kernel repo (design-repos.md §2.2):"
+            echo "::error::patch text tracked in the kernel repo:"
             echo "$patchtext"
             exit 1
           fi
           echo "ok: no forbidden path, no patch text"
 
   pin:
-    # TODO(R2): `git submodule status`; require the submodule at an exact series-vN tag; compare the
-    # submodule commit with the sha256 the AUR tarball will fetch (§3.2 E1, §5.2). Needs both the
-    # submodule (patches/ is still the R0 placeholder — the series repo R1 delivered has no remote
-    # and no series-vN tag) and a runner.
+    # TODO: require patches/PATCHES-REV to be an exact series-vN tag of uconsole-r01-patches, and
+    # compare that commit with the sha256 the AUR tarball will fetch.  Needs the series repository
+    # to tag its releases, which it does not yet.
     if: ${{ false }}
     needs: lint
     runs-on: ubuntu-latest
     steps:
-      - run: echo 'not implemented (R2)'
+      - run: echo 'not implemented'
 
   build:
     # Body: .github/workflows/build.yml — makepkg in an archlinux:base-devel container, cross with
     # riscv64-linux-gnu-gcc, then assert vmlinuz + the two uconsole DTBs are in the archive and
-    # record the file type and module count (§5.2). UNPROVEN: never executed (README "CI: written,
-    # never run"). It does not `need: pin`, because a skipped job blocks its dependants.
+    # record the file type and module count; green on every push since 2026-11-28 (README "CI:
+    # what has run"). It does not `need: pin`, because a skipped job blocks its dependants.
     uses: ./.github/workflows/build.yml
     secrets: inherit
 
   release:
-    # TODO(R2): on a v*-r01.* tag attach the .pkg.tar.zst, .sha256, PKGBUILD.aur, .SRCINFO.aur and a
-    # 10-line RELEASE note; refuse when `pin` fails (§3.5, §5.2). CI never pushes to AUR.
+    # TODO: on a v*-r01.* tag attach the .pkg.tar.zst, .sha256, PKGBUILD.aur, .SRCINFO.aur and a
+    # 10-line RELEASE note; refuse when `pin` fails. CI never pushes to AUR.
     if: ${{ false }}
     needs: [pin, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - run: echo 'not implemented (R2)'
+      - run: echo 'not implemented'

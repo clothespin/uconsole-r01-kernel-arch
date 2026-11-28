@@ -13,13 +13,13 @@
 # What this package does
 #   * upstream 7.3.5 tarball, pristine.  Arch's own `linux-v7.3.5-arch1.patch.zst` is NOT applied:
 #     our series is verified against the pristine release (uconsole-r01-patches
-#     compat/upstream-versions.txt), and pkgver follows D6, not Arch's `.arch1`.
+#     compat/upstream-versions.txt), and pkgver follows README "Version", not Arch's `.arch1`.
 #   * the 19-patch series from the `patches/` submodule, in the order `series/series` gives, applied
 #     in prepare() to the extracted tarball.
 #   * config = config/r01.config: the config of the kernel that booted the device all week
-#     (uconsole-r01-arch build/linux-7.3.5/.config), copied rather than derived.  Every =y symbol
+#     (the lab's linux-7.3.5 build tree), copied rather than derived.  Every =y symbol
 #     it sets is asserted to still be =y after olddefconfig; an =m or an unset symbol is as fatal
-#     as the other here, because the device has no /lib/modules tree (docs/07-traps.md #124).
+#     as the other here, because the device has no /lib/modules tree.
 #   * package = vmlinuz + the DTB tree + whatever modules the config builds, laid out the way the
 #     riscv64 linux package lays them out.
 #
@@ -29,8 +29,8 @@
 #     checking needs a keyring the build hosts do not have; restoring it is a TODO, not a claim.
 #   * one package, not the linux/linux-headers/linux-docs split: the headers tree is only needed to
 #     build out-of-tree modules and is dead weight on the board.  This is about the split, not about
-#     D13's "no modules": the verified config keeps 142 symbols at =m, so modules *are* built, and
-#     D13 is not met (README "What is not proven").
+#     the "no modules" decision: the verified config keeps 142 symbols at =m, so modules *are*
+#     built, and that decision is not met (README "What is not proven").
 #   * makedepends drop rust*, rust-bindgen, rust-src and the htmldocs group: riscv defconfig has no
 #     CONFIG_RUST and there is no -docs package to build.
 #   * `provides=()` from arch's package (KSMBD-MODULE, NTSYNC-MODULE, WIREGUARD-MODULE, ...) is not
@@ -46,21 +46,28 @@
 pkgbase=linux-uconsole-r01
 pkgname=linux-uconsole-r01
 
-# D6: one inherited upstream number, one `r01.<n>` counter that moves on any change to the series,
-# the config fragment or the DTS.  A packaging-only change is pkgrel+1.
+# The version is one inherited upstream number and one `r01.<n>` counter that moves on any change
+# to the series, the config fragment or the DTS.  A packaging-only change is pkgrel+1.
 _upstreamver="$(<"$startdir/../upstream-version")"
-# r01.2: the config base changed — D6's counter moves on any change to the series, the config or the
+# r01.2: the config base changed — the r01 counter moves on any change to the series, the config or the
 # DTS, and this one replaces defconfig+fragment with the verified config outright.  The packaging
 # fixes that went into the discarded r01.1-2 build (raw Image instead of Image.gz, the config in the
 # package) ride along; no package with that name was ever released.
-_r01rel=4
+# r01.5: the series moved to uconsole-r01-patches b5c7809, whose only change to a patch is one
+# device-tree comment in 0018 (a pointer to an unpublished document removed); the compiled tree is
+# the same.  It ships the licence texts of the embedded firmware as well, the packaging change that
+# would otherwise have been pkgrel 3.
+_r01rel=5
 
 pkgver=${_upstreamver}.r01.${_r01rel}
-pkgrel=2
+pkgrel=1
 pkgdesc='Linux for the ClockworkPi uConsole R-01 (Allwinner D1)'
 arch=(riscv64)
 url='https://www.kernel.org'
-license=(GPL-2.0-only)
+# The kernel is GPL-2.0-only.  The other three are the files vmlinuz embeds (CONFIG_EXTRA_FIRMWARE):
+# regulatory.db (wireless-regdb, ISC), BCM4345C5.hcd (Cypress's terms) and the Wi-Fi image
+# (Broadcom's terms); firmware/WHENCE says which text covers which file and where each came from.
+license=(GPL-2.0-only ISC LicenseRef-Cypress-firmware LicenseRef-Broadcom-firmware)
 depends=(
   coreutils
   initramfs
@@ -90,11 +97,11 @@ options=(!debug !strip)
 
 _srcname="linux-${_upstreamver}"
 # The series and the fragment are owned by the patches repo, mounted here as the `patches/`
-# submodule (design-repos.md §4.2, edge E1).  Nothing reads them at parse time, so .SRCINFO can be
-# generated without the submodule checked out.
+# submodule.  Nothing reads them at parse time, so .SRCINFO can be generated without the submodule
+# checked out.
 _seriesdir="$startdir/../patches/series"
 # The shipped config, and the only source of it.  It is the config of the kernel that booted the
-# device all week (uconsole-r01-arch build/linux-7.3.5/.config, sha256 edcb64d5…b10c57) with the
+# device all week (the lab's linux-7.3.5 build tree, sha256 edcb64d5…b10c57) with the
 # lab's embedded initramfs unset — that path is a host path under another repo, and the published
 # image boots root=/dev/mmcblk0p4 with no initrd (image repo parts/boot.cmd, parts/cmdline), so an
 # embedded /init would preempt it.  The file in the repo (sha256 04d952fa…88026f) is what
@@ -113,7 +120,7 @@ export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EP
 # Every symbol base config $1 sets to =y must still be =y in the built .config $2.  olddefconfig
 # resolves the whole tree again and can demote a symbol to =m or drop it when a dependency stops
 # being met, without a word; on this board that is fatal either way, because the device has no
-# /lib/modules tree at all (uconsole-r01-arch docs/07-traps.md #124), so an =m ships nothing that
+# /lib/modules tree at all, so an =m ships nothing that
 # runs.  This is the assertion that would have caught r01.1-2: measured 2026-11-23, its packaged
 # config had CONFIG_BRCMFMAC, CONFIG_PPP, CONFIG_TUN, CONFIG_NF_TABLES,
 # CONFIG_IPV6_MULTIPLE_TABLES and CONFIG_USB_G_SERIAL unset and CONFIG_DRM_SUN6I_DSI =m where the
@@ -218,11 +225,11 @@ prepare() {
   cd "$_srcname"
 
   echo "Setting version..."
-  # The kernel's own version string is the git tag's: v7.3.5-r01.<_r01rel> (D6).
+  # The kernel's own version string is the git tag's: v7.3.5-r01.<_r01rel>.
   echo "-r01.${_r01rel}" > localversion-r01
 
   if [[ ! -f $_seriesdir/series ]]; then
-    error "no series at $_seriesdir/series - is the patches/ submodule checked out?"
+    error "no series at $_seriesdir/series - run ci/use-series.sh <uconsole-r01-patches checkout> first"
     return 1
   fi
   local p applied=0
@@ -311,6 +318,12 @@ package() {
   echo "Installing dtbs..."
   make ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE" \
     INSTALL_DTBS_PATH="$modulesdir/dtb" dtbs_install
+
+  # The terms of the embedded firmware travel with the package, where Arch's linux-firmware and
+  # wireless-regdb install theirs.
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$startdir"/firmware/WHENCE \
+    "$startdir"/firmware/LICENCE.cypress "$startdir"/firmware/LICENCE.broadcom_bcm43xx \
+    "$startdir"/firmware/LICENSE.wireless-regdb
 
   # remove build link
   rm -f "$modulesdir/build" "$modulesdir/source"

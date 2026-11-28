@@ -1,7 +1,7 @@
 # Nothing here is a source file: everything below is reproducible from tracked content plus
-# the pinned inputs (toolchain.pin, upstream-version, the patches submodule).
+# the pinned inputs (toolchain.pin, upstream-version, patches/PATCHES-REV).
 
-# makepkg working trees. `pkg/` is also a §2.6 forbidden path, so ignoring it is a second line of
+# makepkg working trees. `pkg/` is also on the forbidden-path list, so ignoring it is a second line of
 # defence behind `lint` (and it is makepkg's own build directory name).
 src/
 pkg/
@@ -23,11 +23,11 @@ Image.gz
 Module.symvers
 modules.order
 
-# generated at release time only (§3.5); the release job attaches them, nothing commits them
+# generated at release time only; the release job attaches them, nothing commits them
 PKGBUILD.aur
 .SRCINFO.aur
 
-# a stray patch is a §2.2 violation; `lint` still fails on a tracked one
+# a stray patch is patch text this repo must never contain; `lint` still fails on a tracked one
 *.patch
 *.diff
 

@@ -1,6 +1,6 @@
 name: build
 
-# The one job that builds the package (design-repos.md §5.2 `build`, §5.1 rule 2).
+# The one job that builds the package.
 #
 # Cross: x86_64 runner, CARCH=riscv64 via ci/makepkg-riscv64.conf and Arch's riscv64-linux-gnu-gcc,
 # inside the archlinux image and against the day of Arch's archive that ci/build-env pins, with
@@ -66,8 +66,8 @@ jobs:
           retention-days: 14
 
 # Not done here:
-#   D4 tripwire (§5.3): open a separate issue if Arch's linux-firmware-broadcom ever ships
-#     brcmfmac43455-sdio.bin.txt/bcm4345c0.hcd - checked in watch.yml, not in this file.
+#   Broadcom firmware tripwire: open a separate issue if Arch's linux-firmware-broadcom ever ships
+#     brcmfmac43456-sdio.bin or BCM4345C5.hcd - watch.yml's job, not this file's.
 #   -headers split: the R-01 has no use for the 100 MB module build tree; the split is Arch's,
 #     kept out until someone needs to compile an out-of-tree module.
-#   sign/publish: needs a keyring and a destination (§5.2 `release`), neither exists.
+#   sign/publish: needs a keyring and a destination (the `release` job), neither exists.

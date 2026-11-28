@@ -6,7 +6,7 @@
 #
 # Runs ci/build-in-container.sh in the image ci/build-env pins, against the day of Arch's archive
 # it pins, with SOURCE_DATE_EPOCH set to the time of the last commit that changed what the build
-# reads: packaging/, ci/, config/, firmware/ and patches/ (whose PATCHES-REV names the series).
+# reads: packaging/, ci/, config/ and patches/ (whose PATCHES-REV names the series).
 # The PKGBUILD makes that the kernel's own build timestamp, and makepkg the package's build date
 # and file times.  Without it each build stamped its start time, and two CI builds of the same
 # commits on 2026-11-28 gave two hashes; a rebuild on the build host given CI's build date matched
@@ -18,7 +18,7 @@
 # Needs docker, and the checkout's history back to that commit (in CI: fetch-depth: 0).
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-inputs=(packaging ci config firmware patches)
+inputs=(packaging ci config patches)
 # shellcheck source=build-env
 . "$repo/ci/build-env"
 

@@ -1,4 +1,4 @@
-# Toolchain pin: what built the package that R2b recorded.
+# Toolchain pin: what built the first package, 7.3.5.r01.1-1 (2026-11-22).
 #
 # Cross builds are done from x86_64 with the distribution riscv64 cross
 # toolchain, not with the project's tc-prebuilt binaries.  The reason is

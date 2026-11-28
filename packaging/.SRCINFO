@@ -1,10 +1,13 @@
 pkgbase = linux-uconsole-r01
 	pkgdesc = Linux for the ClockworkPi uConsole R-01 (Allwinner D1)
-	pkgver = 7.3.5.r01.1
-	pkgrel = 2
+	pkgver = 7.3.5.r01.5
+	pkgrel = 1
 	url = https://www.kernel.org
 	arch = riscv64
 	license = GPL-2.0-only
+	license = ISC
+	license = LicenseRef-Cypress-firmware
+	license = LicenseRef-Broadcom-firmware
 	makedepends = bc
 	makedepends = binutils
 	makedepends = cpio

@@ -1,4 +1,31 @@
-# Changelog — uconsole-r01-kernel-arch
+# Changelog - uconsole-r01-kernel-arch
+
+Newest first. A section is a package version (`pkgver-pkgrel`, README "Version"); no release tags
+exist yet.
+
+## 7.3.5.r01.5-1 (2026-11-28)
+
+- The series moves to `uconsole-r01-patches` b5c7809. Its only change to a patch is one
+  device-tree comment in 0018 (a pointer to an unpublished document removed), so the compiled tree
+  is the same as r01.4's.
+- The package installs the licence texts of the firmware the kernel embeds, with `WHENCE` saying
+  which covers which file, in `/usr/share/licenses/linux-uconsole-r01/`; `license=` names them.
+  New `NOTICE.md`; `LICENSE` is MIT.
+- The copy of the firmware at the top level (`firmware/`) is gone: nothing read it, the package
+  embeds `packaging/firmware/`.
+- `.SRCINFO` regenerated; it still said `7.3.5.r01.1`.
+
+## Between r01.1-1 and r01.5-1
+
+From the commit log; the README's state and "What is not proven" sections say what each was measured
+to do.
+
+- 2026-11-23: built from the configuration verified on the lab board (`config/r01.config`), failing
+  if any `y` becomes `m`; the Broadcom firmware embedded, then `regulatory.db` (r01.4); RNDIS host
+  enabled so the SIM7600's 9011 personality yields `usb0`.
+- 2026-11-27/28: the series named by its current commit (`patches/PATCHES-REV`); CI builds the
+  package from it in an Arch container; a CI-built r01.4-2 passed the lab's acceptance on the board;
+  the default cross compiler is Arch's; builds are reproducible (`ci/build.sh`, from `64c2618`).
 
 ## 7.3.5.r01.1-1 (2026-11-22)
 
@@ -10,21 +37,3 @@ modules. Not installed, not booted, not tagged, not pushed: a nameable artifact 
 The build needed `CROSS_COMPILE` to point at the distribution cross toolchain. The prebuilt GCC 8.1
 the riscv config patch assumes cannot compile `arch/riscv/kvm/vcpu.c` (measured, and pinned in
 `ci/toolchain.pin`).
-
-
-Format: one section per git tag, newest first. The tag is the version (`v7.3.5-r01.2`, D6); the
-section says what changed against the previous tag and cites the evidence for it.
-
-## Unreleased
-
-- R2a: `packaging/PKGBUILD` (+ generated `.SRCINFO`) for `linux-uconsole-r01` 7.3.5.r01.1-1, derived
-  from Arch's `linux` 7.3.5.arch1 packaging plus the RISC-V overlay of `archriscv-packages`, applying
-  the 19-patch series from `patches/series/series` to the pristine tarball and merging
-  `patches/ci/boot-config.fragment`. Cross configuration in `ci/makepkg-riscv64.conf`. `build.yml`
-  and `watch.yml` got bodies (never run — no runner). Evidence: `makepkg --verifysource` → tarball
-  `Passed`; `makepkg -c -o` → 19 patches applied, 27 paths touched, config merged, kernelrelease
-  `7.3.5-r01.1`; `makepkg -e --noprepare` → build stopped in `arch/riscv/kvm/vcpu.c` after 111
-  objects with the GCC 8.1 prebuilt toolchain, and the same object compiles with the host's
-  `riscv64-linux-gnu-gcc` 16.2.1. **No package was built.**
-- R0 skeleton: layout, README, `LICENSE` inheritance pointer, `.gitignore`, `ci.yml` (`lint` only)
-  and `watch.yml` (disabled). No packaging exists yet; the first real entry is R2's.

@@ -1,26 +1,22 @@
-# `patches/` — the repo's only submodule
+# `patches/` - which series the package is built from
 
-This directory becomes a git submodule pointing at `uconsole-r01-patches`, **pinned to a
-`series-vN` tag** (edge E1, §3.2). It is the *only* submodule in this repo (§4.2).
+The patch series lives in `uconsole-r01-patches`. This directory names the commit of it that the
+package is built from and keeps copies of three of that commit's files:
 
-R0 cannot create the submodule: there is no remote yet, and R0 creates repos with no remote
-(`16-publish-wbs.md` R0). R1 creates the series; R2 adds the submodule here.
+| file | what it is |
+|---|---|
+| `PATCHES-REV` | the full commit hash of `uconsole-r01-patches` the package is built from |
+| `series/series` | the apply order (a copy) |
+| `series/manifest.tsv` | which patch owns which path and hunk (a copy) |
+| `ci/boot-config.fragment` | the patches repository's build-gate config fragment (a copy) |
+| `ci/exclude.txt`, `series/.regen-state` | copies kept for reference; nothing checks them |
 
-## State at R2a (2026-11-22)
+`ci/use-series.sh <checkout of uconsole-r01-patches>` refuses unless the checkout is at
+`PATCHES-REV` and the three copies are byte-identical to its files, then copies the `.patch` files
+in for the build. They are never committed here: `.gitignore` ignores `*.patch` and `lint` fails on
+a tracked one, so the series has one home.
 
-Still a placeholder: `uconsole-r01-patches` has no remote and no `series-vN` tag, so there is
-nothing to pin. What is here for the verification in the README is a plain copy of that repo at
-commit `624c0366fd6aaec3d7012a8ca89c6ba9f63a62a9` (`series/series`, `series/0001..0019-*.patch`,
-`ci/boot-config.fragment`). It is **not committed** — the patch files are ignored by `.gitignore`
-(`*.patch`), which is also what keeps `lint` green — and it must not be committed: patch text
-lives in the series repo, and the real fix is the submodule, not a copy.
+To move to a new series: set `PATCHES-REV` to its commit, copy the five files above from that
+commit, and move `_r01rel` in `packaging/PKGBUILD` (README "Version").
 
-To reproduce the run from scratch: copy that repo here (or `git submodule add` it once a tag
-exists), then `cd packaging && makepkg --verifysource --config ../ci/makepkg-riscv64.conf`.
-
-Rules that survive the placeholder:
-
-- Patch text never lives in this repo outside the submodule (§2.2) — `lint` fails on a tracked
-  `*.patch`/`*.diff` here, so a stray patch cannot hide.
-- CI fails a release whose submodule is not at an exact tag, and fails if the sha256 of the pinned
-  commit's tarball (what AUR will fetch) disagrees with what it built (§3.2, §3.5).
+Release tags (`series-vN`) and a CI check that `PATCHES-REV` is one are planned; neither exists yet.
