@@ -124,9 +124,15 @@ export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EP
 # 55 of them unset (CC_HAS_*, AS_HAS_*, TOOLCHAIN_HAS_*, HAVE_*, RISCV_ISA_V*,
 # *_ARCH), none of them a board feature.  The assert checks board features, so these
 # are skipped by name rather than by luck of build history.
+# The same holds for the Rust toolchain: RUST_IS_AVAILABLE is y only where rustc, bindgen and the
+# Rust library source are installed on the build host, and RUSTC_HAS_* follow that rustc.  The
+# base was saved on a host that has them; CI's Arch container has none - measured 2026-11-28,
+# the first CI build stopped here on RUST_IS_AVAILABLE and five RUSTC_HAS_*.  CONFIG_RUST itself
+# is a choice, not a probe, and stays checked.
 IS_PROBE_SYMBOL() {
   case $1 in
     CONFIG_CC_*|CONFIG_GCC_*|CONFIG_AS_*|CONFIG_LD_*|CONFIG_TOOLCHAIN_*) return 0 ;;
+    CONFIG_RUST_IS_AVAILABLE|CONFIG_RUSTC_*|CONFIG_BINDGEN_*|CONFIG_PAHOLE_*) return 0 ;;
     CONFIG_HAVE_*|CONFIG_ARCH_*) return 0 ;;
     CONFIG_RISCV_ISA_*|CONFIG_RISCV_USER_CFI|CONFIG_RISCV_VECTOR_MISALIGNED) return 0 ;;
     CONFIG_RISCV_PROBE_*) return 0 ;;
