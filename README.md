@@ -16,7 +16,7 @@ version compiled by the vendor's GCC 8.1.0 (its kernel names `C-SKY RISCV Tools 
 (`CHANGELOG.md`); it has not been on the board.
 
 **Reproducible.** The same commits give the same package, byte for byte, wherever they are built:
-`ci/build.sh` dates the build by the last commit that changed its inputs (`SOURCE_DATE_EPOCH`, which
+`ci/build.sh` dates the build by the last commit that changed its inputs, Markdown excepted (`SOURCE_DATE_EPOCH`, which
 the PKGBUILD turns into the kernel's build timestamp) and builds in the image and against the day of
 Arch's archive that `ci/build-env` pins. From commit `64c2618` on 2026-11-28, four builds on three
 machines - two on the build host, this repository's CI, and `uconsole-r01-image-arch`'s pipeline - gave
