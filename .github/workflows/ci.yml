@@ -6,9 +6,9 @@ name: ci
 # stay disabled with `if: ${{ false }}` — a job with no body must not report green, because a green
 # run means the job's stated assertion and nothing more (§5.1 rule 2, §5.6).
 #
-# The repository has a runner since 2026-11-28 (private, on GitHub).  `build` is still off: it needs
-# the patch series from uconsole-r01-patches, which is private too, and reading it from here needs
-# a read-only deploy key that does not exist yet.  It is switched on when the key is there.
+# The repository has a runner since 2026-11-28 (private, on GitHub).  `build` reads the series from
+# uconsole-r01-patches, private too, with a read-only deploy key (secret DEPLOY_KEY_PATCHES), which
+# is why it passes its secrets on.
 
 on:
   pull_request:
@@ -60,13 +60,12 @@ jobs:
       - run: echo 'not implemented (R2)'
 
   build:
-    # Off until this repository can read uconsole-r01-patches (see the head of this file).
-    if: ${{ false }}
     # Body: .github/workflows/build.yml — makepkg in an archlinux:base-devel container, cross with
     # riscv64-linux-gnu-gcc, then assert vmlinuz + the two uconsole DTBs are in the archive and
     # record the file type and module count (§5.2). UNPROVEN: never executed (README "CI: written,
     # never run"). It does not `need: pin`, because a skipped job blocks its dependants.
     uses: ./.github/workflows/build.yml
+    secrets: inherit
 
   release:
     # TODO(R2): on a v*-r01.* tag attach the .pkg.tar.zst, .sha256, PKGBUILD.aur, .SRCINFO.aur and a
