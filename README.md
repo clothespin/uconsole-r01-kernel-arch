@@ -19,7 +19,7 @@ version compiled by the vendor's GCC 8.1.0 (its kernel names `C-SKY RISCV Tools 
 `ci/build.sh` dates the build by the last commit that changed its inputs (`SOURCE_DATE_EPOCH`, which
 the PKGBUILD turns into the kernel's build timestamp) and builds in the image and against the day of
 Arch's archive that `ci/build-env` pins. From commit `64c2618` on 2026-11-28, four builds on three
-machines - two on the build host, this repository's CI, and `uconsole-r01-image`'s pipeline - gave
+machines - two on the build host, this repository's CI, and `uconsole-r01-image-arch`'s pipeline - gave
 one package, `eb1a6847…`; 7.3.5.r01.5-1, from commit `57964de`, came out of CI and the build host
 the same: `6354dc5d…0fead`. Before, each build stamped its start time, and two CI builds of the
 same commits gave two hashes. To check a package:
@@ -179,7 +179,7 @@ Derived from Arch's `linux` 7.3.5.arch1 packaging (`https://gitlab.archlinux.org
 `ci/makepkg-riscv64.conf` is the cross configuration. `makepkg --config` replaces `/etc/makepkg.conf` outright, so that file is complete rather than a fragment; it keeps the build tree and the tarball out of the repo (`$HOME/.cache/uconsole-r01/…`) and turns color off so logs are quotable.
 
 The kernel installs to `/usr/lib/modules/<version>/vmlinuz`, the layout the riscv64 package uses;
-`uconsole-r01-image` takes it from there for the card's boot partition.
+`uconsole-r01-image-arch` takes it from there for the card's boot partition.
 
 ## CI: what has run
 

@@ -8,7 +8,7 @@ name: build
 # commits give the same package wherever and whenever they are built.  The series comes from
 # uconsole-r01-patches at the commit patches/PATCHES-REV names; while that repository is private it
 # is read with a read-only deploy key (secret DEPLOY_KEY_PATCHES).  The same two scripts,
-# ci/use-series.sh and ci/build-in-container.sh, are what uconsole-r01-image's pipeline runs.
+# ci/use-series.sh and ci/build-in-container.sh, are what uconsole-r01-rootfs-arch's nightly runs.
 #
 # A green run means exactly this: the series at that commit applies, the package builds, and the
 # archive holds vmlinuz and the two uconsole DTBs.  It does not mean the kernel boots.
