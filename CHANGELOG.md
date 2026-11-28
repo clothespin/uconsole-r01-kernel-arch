@@ -8,7 +8,7 @@ exist yet.
 - The series moves to `uconsole-r01-patches` b5c7809. Its only change to a patch is one
   device-tree comment in 0018 (a pointer to an unpublished document removed), so the compiled tree
   is the same as r01.4's.
-- The package installs the licence texts of the firmware the kernel embeds, with `WHENCE` saying
+- The package installs the license texts of the firmware the kernel embeds, with `WHENCE` saying
   which covers which file, in `/usr/share/licenses/linux-uconsole-r01/`; `license=` names them.
   New `NOTICE.md`; `LICENSE` is MIT.
 - The copy of the firmware at the top level (`firmware/`) is gone: nothing read it, the package

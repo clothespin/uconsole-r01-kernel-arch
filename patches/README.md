@@ -1,22 +1,25 @@
-# `patches/` - which series the package is built from
+# `patches/` - which commit of the patch series the package is built from
 
-The patch series lives in `uconsole-r01-patches`. This directory names the commit of it that the
-package is built from and keeps copies of three of that commit's files:
+The patch series lives in the `uconsole-r01-patches` repository. This directory records
+the commit of the patch series the package is built from and holds copies of five files
+from that commit, three of which `ci/use-series.sh` checks:
 
-| file | what it is |
-|---|---|
-| `PATCHES-REV` | the full commit hash of `uconsole-r01-patches` the package is built from |
-| `series/series` | the apply order (a copy) |
-| `series/manifest.tsv` | which patch owns which path and hunk (a copy) |
-| `ci/boot-config.fragment` | the patches repository's build-gate config fragment (a copy) |
-| `ci/exclude.txt`, `series/.regen-state` | copies kept for reference; nothing checks them |
+- `PATCHES-REV`: full commit hash of `uconsole-r01-patches` the package is built from
+- `series/series`: the series' apply order
+- `series/manifest.tsv`: which patch applies to which path and hunk
+- `ci/boot-config.fragment`: the patches repo's build-gate configuration fragment
+- `ci/exclude.txt` and `series/.regen-state`: copies from the series repo, kept for
+  reference. Nothing here checks them.
 
-`ci/use-series.sh <checkout of uconsole-r01-patches>` refuses unless the checkout is at
-`PATCHES-REV` and the three copies are byte-identical to its files, then copies the `.patch` files
-in for the build. They are never committed here: `.gitignore` ignores `*.patch` and `lint` fails on
-a tracked one, so the series has one home.
+`ci/use-series.sh <path to a checkout of uconsole-r01-patches>` refuses to proceed unless
+the checkout is at `PATCHES-REV` and the three checked copies are byte-identical to the
+checkout's files. It then copies the `.patch` files into place so that `makepkg` can use them.
+They are never committed in this repository - `.gitignore` excludes `*.patch`, and the `lint` CI
+job fails if a patch file is tracked. There is exactly one home for the series.
 
-To move to a new series: set `PATCHES-REV` to its commit, copy the five files above from that
-commit, and move `_r01rel` in `packaging/PKGBUILD` (README "Version").
+To switch to a new patch series, replace the value of `PATCHES-REV` with the hash of the desired
+commit, copy all five files again from the same commit and move the `_r01rel` value in
+`packaging/PKGBUILD` (see the "Version" section of the README).
 
-Release tags (`series-vN`) and a CI check that `PATCHES-REV` is one are planned; neither exists yet.
+There are no release tags (`series-vN`) on the series and no CI check that `PATCHES-REV` is a
+release tag. Both are planned.

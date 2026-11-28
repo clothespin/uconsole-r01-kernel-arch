@@ -17,7 +17,7 @@ RISC-V lines it carries - `DTC_FLAGS="-@" all`, `dtbs_install` into the module d
 
 **`packaging/firmware/` holds files the kernel embeds that are not the kernel's:** the BCM43456
 Wi-Fi firmware and its NVRAM file for this board, the chip's Bluetooth patch, and the wireless
-regulatory database. `packaging/firmware/WHENCE` says where each came from and which licence text
+regulatory database. `packaging/firmware/WHENCE` says where each came from and which license text
 covers it; the texts are beside it (`LICENCE.cypress`, `LICENCE.broadcom_bcm43xx`,
 `LICENSE.wireless-regdb`) and the package installs all four files in
 `/usr/share/licenses/linux-uconsole-r01/`. The kernel's own help text for `CONFIG_EXTRA_FIRMWARE`
@@ -33,5 +33,4 @@ is mounted (`uconsole-r01-board` installs the same files in `/usr/lib/firmware/b
    release.
 3. Without the Wi-Fi files the board has no `wlan0`; without the `.hcd`, no Bluetooth. Nothing
    else changes. `uconsole-r01-board` carries the same three files and has the same procedure.
-
-Say exactly what was removed, from which repositories and releases, in the reply.
+4. Say exactly what was removed, from which repositories and releases, in the reply.
