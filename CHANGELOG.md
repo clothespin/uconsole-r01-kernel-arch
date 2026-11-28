@@ -5,6 +5,10 @@ exist yet.
 
 ## 7.3.5.r01.5-1 (2026-11-28)
 
+- Built from `f7a2b4e` and later: `7665c598…2204` (CI and the build host). `ci/build.sh` no longer
+  counts Markdown as a build input - a README edit in `patches/` had moved the build date - so this
+  is 57964de's kernel (`6354dc5d…0fead`, which passed acceptance on the board) with a later date.
+
 - The series moves to `uconsole-r01-patches` b5c7809. Its only change to a patch is one
   device-tree comment in 0018 (a pointer to an unpublished document removed), so the compiled tree
   is the same as r01.4's.
