@@ -22,7 +22,8 @@ Arch's archive that `ci/build-env` pins. From commit `64c2618` on 2026-11-28, fo
 machines - two on the build host, this repository's CI, and `uconsole-r01-image-arch`'s pipeline - gave
 one package, `eb1a6847…`; 7.3.5.r01.5-1, from commit `57964de`, came out of CI and the build host
 the same: `6354dc5d…0fead`; and from `f7a2b4e`, after which Markdown no longer counts as an input,
-CI and the build host gave `7665c598…2204`, the same kernel with a later build date. Before, each
+CI and the build host gave `7665c598…2204`, the same kernel with a later build date; from `03ab033`
+(download retries in the build), the build host gave `899b645a…d52c`. Before, each
 build stamped its start time, and two CI builds of the
 same commits gave two hashes. To check a package:
 
