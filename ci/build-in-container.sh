@@ -23,15 +23,37 @@ cd "$(dirname "$0")/.."
 owner=$(stat -c %u .)
 group=$(stat -c %g .)
 
+# archive.archlinux.org answers intermittently (2026-11-28: image and root filesystem builds
+# failed on "Connection timed out" fetching core.db).  An archive day never changes, so its package
+# databases are kept with pacman's package cache once fetched (mounted from .cache/pacman-pkg, and
+# cached in CI), and whatever still has to be downloaded is retried up to three times, after 10, 20
+# and 40 s.
+retry() {
+	local attempt
+	for attempt in 0 1 2 3; do
+		"$@" && return 0
+		[ "$attempt" -lt 3 ] || break
+		echo "build-in-container: '$*' failed; retry $((attempt + 1)) of 3 in $((10 << attempt))s" >&2
+		sleep $((10 << attempt))
+	done
+	return 1
+}
 if [ -n "${ARCH_ARCHIVE_DATE:-}" ]; then
 	echo "Server = https://archive.archlinux.org/repos/$ARCH_ARCHIVE_DATE/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
-	pacman -Syyuu --noconfirm >/dev/null
+	dbs=/var/cache/pacman/pkg/sync-dbs-$(printf '%s' "$ARCH_ARCHIVE_DATE" | tr / -)
+	if [ -s "$dbs/core.db" ] && [ -s "$dbs/extra.db" ]; then
+		cp "$dbs/core.db" "$dbs/extra.db" /var/lib/pacman/sync/
+	else
+		retry pacman -Syy --noconfirm >/dev/null
+		mkdir -p "$dbs" && cp /var/lib/pacman/sync/core.db /var/lib/pacman/sync/extra.db "$dbs/"
+	fi
+	retry pacman -Suu --noconfirm >/dev/null
 	echo "build-in-container: every package moved to the Arch archive of $ARCH_ARCHIVE_DATE"
 else
-	pacman -Syu --noconfirm >/dev/null
+	retry pacman -Syu --noconfirm >/dev/null
 	echo "build-in-container: WARNING - no ARCH_ARCHIVE_DATE: the toolchain is whatever the mirrors carry today"
 fi
-pacman -S --noconfirm --needed git bc binutils cpio gettext libelf openssl pahole perl python \
+retry pacman -S --noconfirm --needed git bc binutils cpio gettext libelf openssl pahole perl python \
 	tar xxhash xz zlib zstd riscv64-linux-gnu-gcc sudo >/dev/null
 echo "build-in-container: $(riscv64-linux-gnu-gcc --version | head -1); $(riscv64-linux-gnu-ld --version | head -1); $(nproc) cores"
 [ -n "${SOURCE_DATE_EPOCH:-}" ] ||
