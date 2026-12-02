@@ -189,11 +189,14 @@ The kernel installs to `/usr/lib/modules/<version>/vmlinuz`, the layout the risc
 | file | job | status |
 |---|---|---|
 | `ci.yml` | `lint` (forbidden paths, no patch text) | runs on every push since 2026-11-28, green |
-| | `pin`, `release` | still disabled (`if: ${{ false }}`), TODO names the work; `pin` needs a `series-vN` tag |
+| | `pin` | still disabled (`if: ${{ false }}`), TODO names the work; it needs a `series-vN` tag |
+| | `release` | on a `v<upstream>-r01.<n>` tag: a GitHub **pre-release** with the package that run built and its sha256, after checking that the tag names the kernel inside it (since 2026-12-02; the AUR files are still a TODO) |
 | `build.yml` | the build, through `ci/build.sh`: the series from `uconsole-r01-patches` with a read-only deploy key, `makepkg` in the pinned container cross-compiling with `riscv64-linux-gnu-gcc`, then fails unless `vmlinuz` and both uconsole DTBs are in the archive; uploads the package | runs on every push to `main` that changes more than Markdown, since 2026-11-28, green: 31-43 min on GitHub's 2-core runner |
-| `watch.yml` | `schedule` + `workflow_dispatch`: compare kernel.org `latest_stable` with `upstream-version`, open one issue per new version (making its two labels if they are missing); no build is dispatched (below) | daily since 2026-11-28; every run to 2026-12-01 failed at `gh issue create` because the labels did not exist (2026-12-02: the job makes them, and finds an earlier issue by its exact title in the issue list rather than through search, whose index lagged and let a second run open a duplicate) |
+| `watch.yml` | `schedule`, `workflow_dispatch`, and a push that changes `upstream-version`: close every open "rebase onto V" issue whose V `upstream-version` has reached, compare kernel.org `latest_stable` with `upstream-version`, open one issue per new version (making its two labels if they are missing); no build is dispatched (below) | daily since 2026-11-28; every run to 2026-12-01 failed at `gh issue create` because the labels did not exist (2026-12-02: the job makes them, and finds an earlier issue by its exact title in the issue list rather than through search, whose index lagged and let a second run open a duplicate) |
 
 The build runs in the container image `ci/build-env` pins by digest, moved to the day of Arch's archive it names, so the compiler is the one that day's archive carries; the build prints which.
+**The rebase is automatic.** The nightly of `uconsole-r01-rootfs-arch` runs `tools/bump-upstream.sh` when kernel.org's latest stable release is newer than `upstream-version`: it accepts the tarball only with a good signature from a key `tools/kernel-org-signers` names, writes `upstream-version`, the PKGBUILD's sha256 and `.SRCINFO` (`makepkg --printsrcinfo`'s), restarts the r01 counter at 1 and commits. The nightly then builds the package, a card image with it, `verify-image.sh` and a QEMU boot, and only if all of that passes pushes the commit and the tag `v<release>-r01.1`, which `release` above turns into a pre-release. A rebase whose series does not apply or whose kernel does not build or boot is not pushed: `watch.yml`'s issue stays open for a human. The same script works by hand.
+
 `watch.yml` used to dispatch `build.yml` after opening the issue, meaning to try the series on the new release. It could not: the PKGBUILD reads `upstream-version`, so that build is the pinned release again, and the job had no `actions: write` to dispatch it with. That step is gone until `build.yml` takes the upstream version as an input. The Broadcom-firmware tripwire in `watch.yml` (a separate issue if Arch's `linux-firmware-broadcom` ever ships the two Broadcom files) is a comment with a TODO, not code.
 
 ## What this repo owns
@@ -207,7 +210,8 @@ The build runs in the container image `ci/build-env` pins by digest, moved to th
 | `ci/use-series.sh`, `ci/makepkg-riscv64.conf`, `ci/toolchain.pin` | puts the series in place; the cross `makepkg` configuration; the compiler as measured |
 | `patches/` | which commit of `uconsole-r01-patches` is built, and copies of three of its files (`patches/README.md`) |
 | `upstream-version` | one line, `7.3.5`: the pristine kernel release the series applies to |
-| `ci/watch-upstream.sh`, `ci/make-aur-pkgbuild.sh`, `packaging/PKGBUILD.aur` | planned, not written; `watch.yml` carries the watch logic today |
+| `tools/bump-upstream.sh`, `tools/kernel-org-signers` | the move to a new upstream release (a signed tarball, one commit), and whose signatures it accepts. In `tools/`, not `ci/`: `ci/` is a build input, and a file added there re-dates the package |
+| `ci/make-aur-pkgbuild.sh`, `packaging/PKGBUILD.aur` | planned, not written |
 
 ## What this repo must never contain (enforced by `lint`)
 
@@ -233,7 +237,7 @@ dts/        empty: the DTS come from the series, they are not re-authored here
 `<upstream-kernel-version>-r01.<n>` - one upstream number, inherited, never invented. Arch
 `pkgver=7.3.5.r01.5` with `pkgrel=1` (Arch forbids `-` in `pkgver`), and the kernel's own
 `make kernelrelease` says `7.3.5-r01.5`, so the package and `/usr/lib/modules/<version>` agree; a
-release tag would be `v7.3.5-r01.5` (none has been made). `<n>` in `_r01rel` increments on any change to the series, the config fragment or the DTS. A packaging-only change (a dependency, a scriptlet) is `pkgrel+1` and nothing else.
+release tag would be `v7.3.5-r01.5` (none was made for 7.3.5). `<n>` in `_r01rel` increments on any change to the series, the config fragment or the DTS, and starts again at 1 with a new upstream release (as `pkgrel` does). A packaging-only change (a dependency, a scriptlet) is `pkgrel+1` and nothing else. Tags are pushed by the nightly's rebase and published as pre-releases; a release is promoted after the hardware acceptance tests, not by CI.
 
 ## License
 

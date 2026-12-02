@@ -2,9 +2,9 @@ name: ci
 
 # When this file was created only `lint` had a body. `build` got one with the first PKGBUILD — via
 # the reusable .github/workflows/build.yml, so the build exists once; `lint` alone established that
-# CI cannot catch unwatched breakage. `pin` and `release` stay disabled with `if: ${{ false }}` — a
-# job with no body must not report green, because a green run means the job's stated assertion and
-# nothing more.
+# CI cannot catch unwatched breakage. `pin` stays disabled with `if: ${{ false }}` — a job with no
+# body must not report green, because a green run means the job's stated assertion and nothing
+# more.  `release` got a body on 2026-12-02: a v* tag becomes a GitHub pre-release of the package.
 #
 # The repository has a runner since 2026-11-28 (private, on GitHub).  `build` reads the series from
 # uconsole-r01-patches, private too, with a read-only deploy key (secret DEPLOY_KEY_PATCHES), which
@@ -70,12 +70,44 @@ jobs:
     secrets: inherit
 
   release:
-    # TODO: on a v*-r01.* tag attach the .pkg.tar.zst, .sha256, PKGBUILD.aur, .SRCINFO.aur and a
-    # 10-line RELEASE note; refuse when `pin` fails. CI never pushes to AUR.
-    if: ${{ false }}
-    needs: [pin, build]
+    # On a v<upstream>-r01.<n> tag: a GitHub *pre-release* with the package this run built and its
+    # sha256.  A pre-release because nothing in CI has run it on a uConsole - QEMU at best, in the
+    # nightly of uconsole-r01-rootfs-arch, whose rebase pushes these tags; the hardware acceptance
+    # promotes a release, CI never does.  The tag must name the kernel inside the package.
+    # Not done here (the old TODO): PKGBUILD.aur/.SRCINFO.aur, and refusing when `pin` fails, which
+    # needs the series repository to tag its releases.  CI never pushes to the AUR.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - run: echo 'not implemented'
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-uconsole-r01
+          path: rel
+
+      - name: The pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          p=$(ls rel/linux-uconsole-r01-*.pkg.tar.zst)
+          kver=$(tar --zstd -tf "$p" | sed -n 's#^usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p')
+          [ "v$kver" = "$TAG" ] || { echo "::error::tag $TAG does not name the package's kernel ($kver)"; exit 1; }
+          (cd rel && sha256sum -- *.pkg.tar.zst > SHA256SUMS)
+          cat > notes.md <<EOF
+          linux-uconsole-r01 $kver for the ClockworkPi uConsole R-01, built by this repository's CI from
+          the tagged commit (run $GITHUB_RUN_ID) with the series its \`patches/PATCHES-REV\` names.
+
+          **Pre-release: not tested on a uConsole by this build.** A green build means the series
+          applied, the package built, and \`vmlinuz\` and both uConsole device trees are in it.
+          Install it on a card with \`pacman -U\`; the card images of uconsole-r01-rootfs-arch carry it
+          already once their pins name it.
+
+          sha256: \`$(cut -d' ' -f1 rel/SHA256SUMS)\`
+          EOF
+          gh release create "$TAG" rel/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "linux-uconsole-r01 $kver" --notes-file notes.md
+          echo "pre-release $TAG published"

@@ -8,10 +8,18 @@ name: watch-upstream
 # `gh issue create`: `could not add label: 'upstream-release' not found`.  The two labels were
 # meant to be repo settings and had never been made; the job now makes whichever is missing.
 # `workflow_dispatch` lets a human run it by hand.
+#
+# Since 2026-12-02 this repo is rebased onto a new release automatically, by the nightly of
+# uconsole-r01-rootfs-arch (tools/bump-upstream.sh, then the whole chain to a QEMU boot); the issue
+# is what is left when that fails, and the push of upstream-version closes it.
 
 on:
   schedule:
     - cron: '17 4 * * *'
+  # The nightly's rebase (uconsole-r01-rootfs-arch) pushes upstream-version; that closes the issue.
+  push:
+    branches: [main]
+    paths: [upstream-version]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +33,25 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the commit that last moved upstream-version, for the closing comment
+
+      - name: Close the issues the series has caught up with
+        # An open "rebase onto V" whose V is no newer than upstream-version is answered - by the
+        # nightly's rebase or by hand.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          series=$(tr -d '[:space:]' < upstream-version)
+          by=$(git log -1 --format='%h ("%s")' -- upstream-version)
+          gh issue list --state open --limit 1000 --json number,title --jq '.[] | "\(.number) \(.title)"' |
+          while read -r n t; do
+            case $t in "rebase onto "*) v=${t#rebase onto } ;; *) continue ;; esac
+            [ "$(printf '%s\n%s\n' "$v" "$series" | sort -V | tail -1)" = "$series" ] || continue
+            gh issue close "$n" --reason completed --comment "upstream-version is $series since $by."
+            echo "closed #$n ($t)"
+          done
 
       - name: Compare kernel.org latest_stable and Arch's pkgver with upstream-version
         # kernel.org is the trigger, upstream-version is what the series was cut against.
@@ -64,7 +91,12 @@ jobs:
           cat > /tmp/rebase-issue.md <<'EOF'
           Kernel.org has a stable release the series here was not cut against.
 
-          Checklist — this repo never rebases itself:
+          The nightly of uconsole-r01-rootfs-arch tries this rebase every night: tools/bump-upstream.sh
+          (a signed tarball), the package, a card image, verify-image and a QEMU boot.  When all of it
+          passes it pushes the bump and the pins, tags a pre-release, and this issue is closed.  While
+          it stays open that attempt is failing; the nightly's run says where.
+
+          By hand, when it does:
           - [ ] `patches` repo: rebase onto the new release, regenerate, `series/series` re-ordered
                 if a patch was absorbed upstream, bump `compat/upstream-versions.txt` (tarball sha256)
           - [ ] this repo: bump `upstream-version`, point `patches/PATCHES-REV` at the new series

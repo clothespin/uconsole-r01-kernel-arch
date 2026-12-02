@@ -44,11 +44,17 @@ jobs:
       - name: Put the patches where the recipe reads them
         run: ci/use-series.sh .series-src
 
+      - name: Which kernel source the PKGBUILD names
+        # From .SRCINFO, not written here: tools/bump-upstream.sh moves it, and a key spelled out in
+        # this file stayed at 7.3.5 when it did.
+        id: source
+        run: echo "sha=$(sed -n 's/^\tsha256sums = //p' packaging/.SRCINFO | head -1)" >> "$GITHUB_OUTPUT"
+
       - name: Kernel source, cached by its sha256
         uses: actions/cache@v4
         with:
           path: .cache/kernel-src
-          key: kernel-src-linux-7.3.5-8f293f83d54f0b7b9be56863ebc5e4ea79d73e530b4ae55c572be97ef39f0990
+          key: kernel-src-${{ steps.source.outputs.sha }}
 
       - name: pacman's packages from the pinned day of the archive, cached by the pin
         uses: actions/cache@v4

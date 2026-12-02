@@ -1,0 +1,10 @@
+# Who signs kernel.org's release tarballs, by primary-key fingerprint.  tools/bump-upstream.sh
+# accepts a new upstream tarball only when its .tar.sign verifies with one of these keys.
+#
+# Two sources agreed on 2026-12-02: Arch Linux's `linux` PKGBUILD (validpgpkeys, which also names
+# Arch's own patch signer - not needed here, the Arch patch is not applied) and the keys kernel.org
+# publishes by WKD for these two addresses.  The 7.3.7 tarball verified with the second.
+#
+# fingerprint                              who
+ABAF11C65A2970B130ABE3C479BE3E4300411886  Linus Torvalds <torvalds@kernel.org>
+647F28654894E3BD457199BE38DBBDC86092693E  Greg Kroah-Hartman <gregkh@kernel.org>
