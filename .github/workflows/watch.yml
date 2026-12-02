@@ -3,9 +3,11 @@ name: watch-upstream
 # One job, `watch`. It opens an *issue*, never a PR, and one issue per upstream version, ever.
 # This file was created with the job disabled; the body came with the first PKGBUILD.
 #
-# UNPROVEN.  It has not run yet: none is listed on 2026-11-28, though it is active and scheduled
-# daily.  `workflow_dispatch` lets a human try it by hand.  `if: ${{ false }}` was removed only
-# because the body is now the specification below — not because anything has run.
+# It has run daily since 2026-11-28.  Every run to 2026-12-01 compared the versions correctly
+# (kernel.org 7.3.6, then 7.3.7, against upstream-version 7.3.5) and then failed at
+# `gh issue create`: `could not add label: 'upstream-release' not found`.  The two labels were
+# meant to be repo settings and had never been made; the job now makes whichever is missing.
+# `workflow_dispatch` lets a human run it by hand.
 
 on:
   schedule:
@@ -67,24 +69,33 @@ jobs:
                 and every symbol `config/r01.config` builds in must stay built in
           - [ ] the root filesystem and image repositories pin the new package; then the hardware
           EOF
-          # The two labels are repo settings, and `gh` fails if one is missing.
+          # `gh issue create` fails if a label does not exist, so make the missing ones (issues: write
+          # covers labels).  Only missing ones: --force would also reset a colour or description a
+          # human has since changed.
+          have=$(gh label list --limit 1000 --json name --jq '.[].name')
+          if ! grep -qxF upstream-release <<<"$have"; then
+            gh label create upstream-release --color 0E8A16 \
+              --description 'kernel.org has a stable release the series was not cut against'
+          fi
+          if ! grep -qxF needs-rebase <<<"$have"; then
+            gh label create needs-rebase --color D93F0B \
+              --description 'the patch series must be rebased onto a new upstream release'
+          fi
           gh issue create --title "$title" --label upstream-release --label needs-rebase \
             --body-file /tmp/rebase-issue.md
 
-      - name: Re-apply the series and build against the new release
-        # Fires the same reusable build the main pipeline uses.  Against a fresh upstream version and
-        # an unrebased series this is *expected* to fail inside prepare() — that failure is the
-        # signal that a rebase is owed, and it is why the issue above is opened first.
-        if: steps.cmp.outputs.new != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build.yml
+      # No build is dispatched from here.  There was a step that ran `gh workflow run build.yml`
+      # "against the new release", but build.yml builds the release `upstream-version` names
+      # (packaging/PKGBUILD reads that file), so before the rebase it rebuilds the pinned release
+      # and says nothing about the new one - and it would have done so every day until the rebase
+      # landed.  It also needed `actions: write`, which this job does not have.  A build against a
+      # new release becomes possible once build.yml takes the upstream version as an input.
 
       - name: Tripwire — Broadcom firmware shipped by Arch
         # TODO: fire a separate issue if Arch's linux-firmware-broadcom file list ever
         # gains brcmfmac43456-sdio.bin or BCM4345C5.hcd. Not implemented: the file list has to be
         # queried per package release (`pacman -Fl` needs an Arch host or a sync db download), and
-        # this file has not run yet, so writing the query would be writing untested code against a
-        # URL nobody has fetched.
+        # nobody has fetched that file list yet, so writing the query would be writing untested code
+        # against a URL nobody has fetched.
         run: |
           echo "Broadcom firmware tripwire not implemented; see README"
