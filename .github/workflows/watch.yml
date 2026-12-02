@@ -52,7 +52,11 @@ jobs:
         run: |
           set -eu
           title="rebase onto $VERSION"
-          found=$(gh issue list --state all --limit 1000 --search "in:title \"$title\"" --json number --jq 'length')
+          # The exact title among every issue, open or closed - not `--search`, which goes through
+          # GitHub's search index: on 2026-12-02 an issue a minute old was not in it, and a second
+          # run opened a duplicate.  A plain listing is current as soon as the issue exists.
+          found=$(gh issue list --state all --limit 1000 --json title --jq '.[].title' \
+                  | grep -cxF -- "$title" || true)
           if [ "$found" -gt 0 ]; then
             echo "an issue for '$title' already exists — not opening a second one"
             exit 0
