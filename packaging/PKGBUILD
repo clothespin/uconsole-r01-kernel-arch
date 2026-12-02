@@ -57,7 +57,7 @@ _upstreamver="$(<"$startdir/../upstream-version")"
 # device-tree comment in 0018 (a pointer to an unpublished document removed); the compiled tree is
 # the same.  It ships the licence texts of the embedded firmware as well, the packaging change that
 # would otherwise have been pkgrel 3.
-_r01rel=5
+_r01rel=1
 
 pkgver=${_upstreamver}.r01.${_r01rel}
 pkgrel=1
@@ -111,7 +111,7 @@ _baseconfig="$startdir/../config/r01.config"
 
 source=("https://cdn.kernel.org/pub/linux/kernel/v${_upstreamver%%.*}.x/${_srcname}.tar.xz")
 # Measured, not copied from a download page: the digest the patches repo checks its series against.
-sha256sums=('8f293f83d54f0b7b9be56863ebc5e4ea79d73e530b4ae55c572be97ef39f0990')
+sha256sums=('c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d')
 
 export KBUILD_BUILD_HOST=archlinux
 export KBUILD_BUILD_USER=$pkgbase
