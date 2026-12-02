@@ -1,6 +1,6 @@
 pkgbase = linux-uconsole-r01
 	pkgdesc = Linux for the ClockworkPi uConsole R-01 (Allwinner D1)
-	pkgver = 7.3.7.r01.1
+	pkgver = 7.3.7.r01.2
 	pkgrel = 1
 	url = https://www.kernel.org
 	arch = riscv64

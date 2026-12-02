@@ -57,7 +57,11 @@ _upstreamver="$(<"$startdir/../upstream-version")"
 # device-tree comment in 0018 (a pointer to an unpublished document removed); the compiled tree is
 # the same.  It ships the licence texts of the embedded firmware as well, the packaging change that
 # would otherwise have been pkgrel 3.
-_r01rel=1
+# 7.3.7 r01.2: CONFIG_SECURITY_LANDLOCK=y.  pacman 7.1 downloads in a sandbox that needs Landlock, and
+# without it `pacman -Sy` failed on the device ("Landlock is not supported by the kernel!"), so no
+# image could be updated; found by the hardware verification of nightly-20261202.  CONFIG_LSM
+# already listed landlock - only the symbol was off.
+_r01rel=2
 
 pkgver=${_upstreamver}.r01.${_r01rel}
 pkgrel=1
