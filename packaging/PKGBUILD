@@ -61,7 +61,11 @@ _upstreamver="$(<"$startdir/../upstream-version")"
 # without it `pacman -Sy` failed on the device ("Landlock is not supported by the kernel!"), so no
 # image could be updated; found by the hardware verification of nightly-20261202.  CONFIG_LSM
 # already listed landlock - only the symbol was off.
-_r01rel=2
+# 7.3.7 r01.3: the series moved to uconsole-r01-patches 3cfe956, which adds 0020 (i2c: mv64xxx: keep the
+# controller resumed for transfers after shutdown).  `systemctl poweroff` left the board running
+# about half the time: the AXP221's power-off write over I2C met a runtime-suspended controller in
+# atomic context.
+_r01rel=3
 
 pkgver=${_upstreamver}.r01.${_r01rel}
 pkgrel=1
