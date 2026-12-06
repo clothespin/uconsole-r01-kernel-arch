@@ -65,7 +65,7 @@ _upstreamver="$(<"$startdir/../upstream-version")"
 # controller resumed for transfers after shutdown).  `systemctl poweroff` left the board running
 # about half the time: the AXP221's power-off write over I2C met a runtime-suspended controller in
 # atomic context.
-_r01rel=3
+_r01rel=1
 
 pkgver=${_upstreamver}.r01.${_r01rel}
 pkgrel=1
@@ -119,7 +119,7 @@ _baseconfig="$startdir/../config/r01.config"
 
 source=("https://cdn.kernel.org/pub/linux/kernel/v${_upstreamver%%.*}.x/${_srcname}.tar.xz")
 # Measured, not copied from a download page: the digest the patches repo checks its series against.
-sha256sums=('c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d')
+sha256sums=('92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec')
 
 export KBUILD_BUILD_HOST=archlinux
 export KBUILD_BUILD_USER=$pkgbase
