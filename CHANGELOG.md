@@ -3,6 +3,12 @@
 Newest first. A section is a package version (`pkgver-pkgrel`, README "Version"); no release tags
 exist yet.
 
+## 7.3.10.r01.2-1
+
+- Build in the USB CDC ACM host driver (`CONFIG_USB_ACM=y`) so ClockworkPi's keyboard
+  updater can open the internal keyboard's serial interface and request DFU mode.
+  This does not change the keyboard firmware or its backlight behavior.
+
 ## 7.3.5.r01.5-1 (2026-11-28)
 
 - Built from `03ab033` (the archive downloads retried, 2026-11-29): `899b645a…d52c` on the build

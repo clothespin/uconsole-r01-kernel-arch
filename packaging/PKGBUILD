@@ -65,7 +65,8 @@ _upstreamver="$(<"$startdir/../upstream-version")"
 # controller resumed for transfers after shutdown).  `systemctl poweroff` left the board running
 # about half the time: the AXP221's power-off write over I2C met a runtime-suspended controller in
 # atomic context.
-_r01rel=1
+# 7.3.10 r01.2: the internal keyboard exposes CDC ACM for the vendor firmware updater.
+_r01rel=2
 
 pkgver=${_upstreamver}.r01.${_r01rel}
 pkgrel=1
@@ -168,7 +169,7 @@ BOARD_REQUIRED='
 CONFIG_DRM_SUN4I CONFIG_DRM_SUN6I_DSI CONFIG_BACKLIGHT_CLASS_DEVICE
 CONFIG_BRCMFMAC CONFIG_CFG80211 CONFIG_BT CONFIG_BT_HCIUART
 CONFIG_MMC_SUNXI CONFIG_EXT4_FS CONFIG_I2C_MV64XXX
-CONFIG_USB_G_SERIAL CONFIG_USB_CONFIGFS
+CONFIG_USB_ACM CONFIG_USB_G_SERIAL CONFIG_USB_CONFIGFS
 CONFIG_PPP CONFIG_PPP_ASYNC CONFIG_TUN
 CONFIG_NF_TABLES CONFIG_NF_CONNTRACK_MARK CONFIG_IPV6_MULTIPLE_TABLES
 CONFIG_USB_SERIAL_OPTION CONFIG_USB_NET_QMI_WWAN
