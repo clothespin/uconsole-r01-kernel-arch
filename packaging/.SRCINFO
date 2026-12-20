@@ -1,6 +1,6 @@
 pkgbase = linux-uconsole-r01
 	pkgdesc = Linux for the ClockworkPi uConsole R-01 (Allwinner D1)
-	pkgver = 7.3.9.r01.1
+	pkgver = 7.3.10.r01.1
 	pkgrel = 1
 	url = https://www.kernel.org
 	arch = riscv64
@@ -31,7 +31,7 @@ pkgbase = linux-uconsole-r01
 	optdepends = wireless-regdb: to set the correct wireless channels of your country
 	options = !debug
 	options = !strip
-	source = https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.9.tar.xz
-	sha256sums = 0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae
+	source = https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.10.tar.xz
+	sha256sums = 42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1
 
 pkgname = linux-uconsole-r01

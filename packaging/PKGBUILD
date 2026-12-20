@@ -119,7 +119,7 @@ _baseconfig="$startdir/../config/r01.config"
 
 source=("https://cdn.kernel.org/pub/linux/kernel/v${_upstreamver%%.*}.x/${_srcname}.tar.xz")
 # Measured, not copied from a download page: the digest the patches repo checks its series against.
-sha256sums=('0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae')
+sha256sums=('42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1')
 
 export KBUILD_BUILD_HOST=archlinux
 export KBUILD_BUILD_USER=$pkgbase
