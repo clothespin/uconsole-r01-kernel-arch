@@ -3,6 +3,17 @@
 Newest first. A section is a package version (`pkgver-pkgrel`, README "Version"); no release tags
 exist yet.
 
+## 7.4.r01.1-1
+
+- Rebase onto Linux 7.4.  The nightly's automatic rebase (uconsole-r01-kernel-arch issue #6)
+  could not complete: 7.4 removed four Kconfig symbols the verified base config enabled, so the
+  build's config assertion failed.  The patch series applies to 7.4 unchanged.
+- Drop from `config/r01.config` the four symbols 7.4 no longer defines:
+  `CONFIG_RISCV_ALTERNATIVE`, `CONFIG_MMU_GATHER_TABLE_FREE`, `CONFIG_MMU_GATHER_RCU_TABLE_FREE`
+  and `CONFIG_PER_VMA_LOCK`.  None is a board-required feature and the built `.config` is
+  unchanged - `olddefconfig` already dropped them.  `CONFIG_RISCV_ALTERNATIVE_EARLY` stays; 7.4
+  selects it on 64-bit.  Carries the keyboard's `CONFIG_USB_ACM=y` from 7.3.10 r01.2.
+
 ## 7.3.10.r01.2-1
 
 - Build in the USB CDC ACM host driver (`CONFIG_USB_ACM=y`) so ClockworkPi's keyboard
